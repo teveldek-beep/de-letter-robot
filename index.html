@@ -1732,7 +1732,11 @@
         speakDelayTimer: null,
         speechStartedOnce: false,
         chimeAudio: null,
+        voiceAudio: null,
         audioUnlocked: false,
+        voiceUnlocked: false,
+        audioQueue: [],
+        queueId: 0,
         toneCache: {}
       };
 
@@ -1834,8 +1838,13 @@
         testBtn.textContent = 'Test geluid';
         testBtn.addEventListener('click', () => {
           unlockAudio();
-          playSoftChime(523.25, 0.22);
-          speakDutch('Hoi, ik ben de letter-robot.', 0.9, { fromUserTap: true, isTest: true });
+          playVoiceQueue(
+            [{ src: './audio/ui_test.mp3' }],
+            () => {
+              playSoftChime(523.25, 0.22);
+              speakDutch('Hoi, ik ben de letter-robot.', 0.9, { fromUserTap: true, isTest: true });
+            }
+          );
         });
         el.audioNotice.appendChild(testBtn);
 
@@ -1848,7 +1857,7 @@
       }
 
       // Generate a tiny warm sine-envelope 16-bit PCM WAV data URI.
-      // HTML5 <audio> uses the Media Playback session on iOS so chimes stay
+      // HTML5 <audio> uses the Media Playback session on iOS so audio stays
       // audible even when the physical side mute switch is turned on.
       function createToneWavUrl(freq, duration) {
         const f = Math.round(typeof freq === 'number' ? freq : 440);
@@ -1914,32 +1923,52 @@
         return state.chimeAudio;
       }
 
-      function unlockAudio() {
-        if (window.speechSynthesis && typeof window.speechSynthesis.getVoices === 'function') {
-          try { window.speechSynthesis.getVoices(); } catch (_) {}
+      function getVoiceAudio() {
+        if (!state.voiceAudio) {
+          const a = new Audio();
+          a.preload = 'auto';
+          a.setAttribute('playsinline', '');
+          a.volume = 1;
+          state.voiceAudio = a;
         }
-        if (state.audioUnlocked) return;
+        return state.voiceAudio;
+      }
+
+      function primeAudioElement(a, targetVolume, doneFlag) {
         try {
-          const a = getChimeAudio();
-          a.src = createToneWavUrl(440, 0.04);
+          a.src = createToneWavUrl(440, 0.03);
           a.volume = 0.001;
           const p = a.play();
           if (p && typeof p.then === 'function') {
             p.then(() => {
-              a.pause();
-              a.currentTime = 0;
-              a.volume = 0.32;
-              state.audioUnlocked = true;
+              if (state.audioQueue.length === 0) {
+                a.pause();
+                a.currentTime = 0;
+              }
+              a.volume = targetVolume;
+              state[doneFlag] = true;
             }).catch(() => {
-              a.volume = 0.32;
+              a.volume = targetVolume;
             });
           } else {
             a.pause();
             a.currentTime = 0;
-            a.volume = 0.32;
-            state.audioUnlocked = true;
+            a.volume = targetVolume;
+            state[doneFlag] = true;
           }
         } catch (_) {}
+      }
+
+      function unlockAudio() {
+        if (window.speechSynthesis && typeof window.speechSynthesis.getVoices === 'function') {
+          try { window.speechSynthesis.getVoices(); } catch (_) {}
+        }
+        if (!state.voiceUnlocked) {
+          primeAudioElement(getVoiceAudio(), 1, 'voiceUnlocked');
+        }
+        if (!state.audioUnlocked) {
+          primeAudioElement(getChimeAudio(), 0.32, 'audioUnlocked');
+        }
       }
 
       function playSoftChime(freq, duration) {
@@ -1957,11 +1986,76 @@
         } catch (_) {}
       }
 
+      function playVoiceQueue(items, fallbackFn, onFinish) {
+        if (!state.soundEnabled || !items || !items.length) return;
+        stopSpeech();
+
+        const myQueueId = ++state.queueId;
+        state.audioQueue = items.slice();
+        const a = getVoiceAudio();
+
+        const playNext = () => {
+          if (myQueueId !== state.queueId) return;
+          if (!state.audioQueue.length) {
+            if (typeof onFinish === 'function') onFinish();
+            return;
+          }
+          const item = state.audioQueue.shift();
+          a.onplay = () => {
+            if (myQueueId !== state.queueId) return;
+            state.voiceUnlocked = true;
+            hideAudioNotice();
+            if (typeof item.onStart === 'function') item.onStart();
+          };
+          a.onended = () => {
+            if (myQueueId !== state.queueId) return;
+            if (typeof item.onEnd === 'function') item.onEnd();
+            playNext();
+          };
+          a.onerror = () => {
+            if (myQueueId !== state.queueId) return;
+            state.audioQueue = [];
+            if (typeof onFinish === 'function') onFinish();
+            if (typeof fallbackFn === 'function') fallbackFn();
+          };
+          a.volume = 1;
+          a.src = item.src;
+          a.currentTime = 0;
+          try {
+            const p = a.play();
+            if (p && typeof p.catch === 'function') {
+              p.catch(() => {
+                if (myQueueId !== state.queueId) return;
+                state.audioQueue = [];
+                if (typeof onFinish === 'function') onFinish();
+                if (typeof fallbackFn === 'function') fallbackFn();
+              });
+            }
+          } catch (_) {
+            state.audioQueue = [];
+            if (typeof onFinish === 'function') onFinish();
+            if (typeof fallbackFn === 'function') fallbackFn();
+          }
+        };
+
+        playNext();
+      }
+
       function stopSpeech() {
         clearBlendTimers();
         clearSpeechCheckTimer();
         clearSpeakDelayTimer();
+        state.queueId += 1;
+        state.audioQueue = [];
         state.currentUtterances = [];
+        if (state.voiceAudio) {
+          try {
+            state.voiceAudio.onplay = null;
+            state.voiceAudio.onended = null;
+            state.voiceAudio.onerror = null;
+            state.voiceAudio.pause();
+          } catch (_) {}
+        }
         if (window.speechSynthesis) {
           try {
             if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
@@ -2069,19 +2163,60 @@
 
       function speakPhoneme(code, opts) {
         const info = PHONETICS[code];
-        if (!info) return;
-        speakDutch(info.tts, 0.8, opts);
+        if (!info || !state.soundEnabled) return;
+        playVoiceQueue(
+          [{ src: './audio/p_' + code + '.mp3' }],
+          () => speakDutch(info.tts, 0.8, opts)
+        );
       }
 
       function speakWordSlow(wordObj, opts) {
-        speakDutch(wordObj.word, 0.85, opts);
+        if (!wordObj || !state.soundEnabled) return;
+        playVoiceQueue(
+          [{ src: './audio/w_' + wordObj.word + '.mp3' }],
+          () => speakDutch(wordObj.word, 0.85, opts)
+        );
+      }
+
+      function speakUiClip(clipName, fallbackText, rate) {
+        if (!state.soundEnabled) return;
+        playVoiceQueue(
+          [{ src: './audio/' + clipName + '.mp3' }],
+          () => speakDutch(fallbackText, rate || 0.9, { fromUserTap: true })
+        );
       }
 
       function playBlendSequence(wordObj, opts) {
         if (!state.soundEnabled) return;
+        const tiles = el.klankRow.querySelectorAll('.klank-tile');
+        const fromFallback = Boolean(opts && opts.forceFallback);
+
+        if (!fromFallback) {
+          const items = wordObj.phonemes.map((code, idx) => ({
+            src: './audio/p_' + code + '.mp3',
+            onStart: () => {
+              tiles.forEach(tile => tile.classList.remove('is-speaking'));
+              if (tiles[idx]) tiles[idx].classList.add('is-speaking');
+            }
+          }));
+          items.push({
+            src: './audio/w_' + wordObj.word + '.mp3',
+            onStart: () => {
+              tiles.forEach(tile => tile.classList.remove('is-speaking'));
+            }
+          });
+          playVoiceQueue(
+            items,
+            () => playBlendSequence(wordObj, { forceFallback: true }),
+            () => {
+              tiles.forEach(tile => tile.classList.remove('is-speaking'));
+            }
+          );
+          return;
+        }
+
         const skipVoice = Boolean(opts && opts.skipVoice);
         const hasRetriedDefault = Boolean(opts && opts.retriedDefault);
-        const tiles = el.klankRow.querySelectorAll('.klank-tile');
 
         if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance === 'undefined') {
           showAudioNotice();
@@ -2128,7 +2263,7 @@
                 if (err === 'canceled' || err === 'interrupted') return;
                 if (usedCustomVoice && !hasRetriedDefault && !failedWithVoice) {
                   failedWithVoice = true;
-                  playBlendSequence(wordObj, { skipVoice: true, retriedDefault: true });
+                  playBlendSequence(wordObj, { forceFallback: true, skipVoice: true, retriedDefault: true });
                   return;
                 }
                 showAudioNotice();
@@ -2155,7 +2290,7 @@
               if (err === 'canceled' || err === 'interrupted') return;
               if (wordUsedCustomVoice && !hasRetriedDefault && !failedWithVoice) {
                 failedWithVoice = true;
-                playBlendSequence(wordObj, { skipVoice: true, retriedDefault: true });
+                playBlendSequence(wordObj, { forceFallback: true, skipVoice: true, retriedDefault: true });
                 return;
               }
               showAudioNotice();
@@ -2472,9 +2607,8 @@
             `;
             tile.addEventListener('click', () => {
               tile.classList.add('is-speaking');
-              playSoftChime(440, 0.14);
               speakPhoneme(code, { fromUserTap: true });
-              setTimeout(() => tile.classList.remove('is-speaking'), 480);
+              setTimeout(() => tile.classList.remove('is-speaking'), 650);
             });
           }
 
@@ -2555,7 +2689,6 @@
         speakPhoneme(code, { fromUserTap: true });
 
         if (code === correctCode) {
-          playSoftChime(523.25, 0.18);
           btnEl.classList.add('is-picked-correct');
           const allBtns = el.choiceGrid.querySelectorAll('.klank-choice-btn');
           allBtns.forEach(b => { b.disabled = true; });
@@ -2563,7 +2696,7 @@
             if (state.step === 1) {
               enterStepTwo(wordObj, chosenInfo.cue);
             }
-          }, 420);
+          }, 700);
         } else {
           btnEl.classList.add('is-gentle-miss');
           setFeedback(
@@ -2593,8 +2726,10 @@
         const praise = buildPraiseMessage(wordObj, state.completedViaParent);
         el.practicePrompt.textContent = wordObj.word;
         setFeedback(praise, 'praise');
-        playSoftChime(587.33, 0.22);
-        speakDutch(praise, 0.9, { fromUserTap: true });
+        const praiseClip = state.completedViaParent
+          ? 'ui_praise_parent'
+          : 'ui_praise_' + (state.wordIndex % 3);
+        speakUiClip(praiseClip, praise, 0.9);
 
         const isLast = state.wordIndex >= TOTAL_WORDS - 1;
         el.nextWordBtnLabel.textContent = isLast ? 'Klaar met de 5 woordjes' : 'Volgende woordje';
@@ -2611,7 +2746,7 @@
         el.parentResetTrigger.classList.remove('is-hidden');
 
         setScreen('sleep');
-        speakDutch('Lekker geoefend samen! De letter-robot gaat nu slapen.', 0.88);
+        speakUiClip('ui_sleep', 'Lekker geoefend samen! De letter-robot gaat nu slapen.', 0.88);
       }
 
       function startTheme(themeId) {
