@@ -1195,30 +1195,30 @@
                  letter names like 'em', 'en', 'vee', 'bee', 'kaa'
          --------------------------------------------------------------- */
       const PHONETICS = {
-        a:  { display: 'a',  cue: 'a',    tts: 'ah' },
-        aa: { display: 'aa', cue: 'aaa',  tts: 'aaa' },
-        b:  { display: 'b',  cue: 'buh',  tts: 'buh' },
-        d:  { display: 'd',  cue: 'duh',  tts: 'duh' },
-        e:  { display: 'e',  cue: 'e',    tts: 'eh' },
-        f:  { display: 'f',  cue: 'fff',  tts: 'fff' },
-        i:  { display: 'i',  cue: 'i',    tts: 'ih' },
-        ie: { display: 'ie', cue: 'ieee', tts: 'ieee' },
-        k:  { display: 'k',  cue: 'kuh',  tts: 'kuh' },
-        l:  { display: 'l',  cue: 'lll',  tts: 'lll' },
-        m:  { display: 'm',  cue: 'mmm',  tts: 'mmm' },
-        n:  { display: 'n',  cue: 'nnn',  tts: 'nnn' },
-        o:  { display: 'o',  cue: 'o',    tts: 'oh' },
-        oo: { display: 'oo', cue: 'ooo',  tts: 'ooo' },
-        p:  { display: 'p',  cue: 'puh',  tts: 'puh' },
-        r:  { display: 'r',  cue: 'rrr',  tts: 'rrr' },
-        s:  { display: 's',  cue: 'sss',  tts: 'sss' },
-        t:  { display: 't',  cue: 'tuh',  tts: 'tuh' },
-        u:  { display: 'u',  cue: 'u',    tts: 'uh' },
-        ui: { display: 'ui', cue: 'uui',  tts: 'uui' },
-        uu: { display: 'uu', cue: 'uuu',  tts: 'uuu' },
-        v:  { display: 'v',  cue: 'vvv',  tts: 'vvv' },
-        w:  { display: 'w',  cue: 'www',  tts: 'www' },
-        z:  { display: 'z',  cue: 'zzz',  tts: 'zzz' }
+        a:  { display: 'a',  cue: 'a',    tts: 'a' },
+        aa: { display: 'aa', cue: 'aaa',  tts: 'aa' },
+        b:  { display: 'b',  cue: 'buh',  tts: 'b' },
+        d:  { display: 'd',  cue: 'duh',  tts: 'de' },
+        e:  { display: 'e',  cue: 'e',    tts: 'e' },
+        f:  { display: 'f',  cue: 'fff',  tts: 'f' },
+        i:  { display: 'i',  cue: 'i',    tts: 'i' },
+        ie: { display: 'ie', cue: 'ieee', tts: 'ie' },
+        k:  { display: 'k',  cue: 'kuh',  tts: 'k' },
+        l:  { display: 'l',  cue: 'lll',  tts: 'l' },
+        m:  { display: 'm',  cue: 'mmm',  tts: 'm' },
+        n:  { display: 'n',  cue: 'nnn',  tts: 'n' },
+        o:  { display: 'o',  cue: 'o',    tts: 'o' },
+        oo: { display: 'oo', cue: 'ooo',  tts: 'oo' },
+        p:  { display: 'p',  cue: 'puh',  tts: 'p' },
+        r:  { display: 'r',  cue: 'rrr',  tts: 'r' },
+        s:  { display: 's',  cue: 'sss',  tts: 's' },
+        t:  { display: 't',  cue: 'tuh',  tts: 'te' },
+        u:  { display: 'u',  cue: 'u',    tts: 'u' },
+        ui: { display: 'ui', cue: 'uui',  tts: 'ui' },
+        uu: { display: 'uu', cue: 'uuu',  tts: 'uu' },
+        v:  { display: 'v',  cue: 'vvv',  tts: 'v' },
+        w:  { display: 'w',  cue: 'www',  tts: 'we' },
+        z:  { display: 'z',  cue: 'zzz',  tts: 'ze' }
       };
 
       /* ---------------------------------------------------------------
@@ -1839,7 +1839,7 @@
         testBtn.addEventListener('click', () => {
           unlockAudio();
           playVoiceQueue(
-            [{ src: './audio/ui_test.mp3' }],
+            [{ src: './audio/ui_test.mp3?v=2' }],
             () => {
               playSoftChime(523.25, 0.22);
               speakDutch('Hoi, ik ben de letter-robot.', 0.9, { fromUserTap: true, isTest: true });
@@ -2165,7 +2165,7 @@
         const info = PHONETICS[code];
         if (!info || !state.soundEnabled) return;
         playVoiceQueue(
-          [{ src: './audio/p_' + code + '.mp3' }],
+          [{ src: './audio/p_' + code + '.mp3?v=2' }],
           () => speakDutch(info.tts, 0.8, opts)
         );
       }
@@ -2173,7 +2173,7 @@
       function speakWordSlow(wordObj, opts) {
         if (!wordObj || !state.soundEnabled) return;
         playVoiceQueue(
-          [{ src: './audio/w_' + wordObj.word + '.mp3' }],
+          [{ src: './audio/w_' + wordObj.word + '.mp3?v=2' }],
           () => speakDutch(wordObj.word, 0.85, opts)
         );
       }
@@ -2181,7 +2181,7 @@
       function speakUiClip(clipName, fallbackText, rate) {
         if (!state.soundEnabled) return;
         playVoiceQueue(
-          [{ src: './audio/' + clipName + '.mp3' }],
+          [{ src: './audio/' + clipName + '.mp3?v=2' }],
           () => speakDutch(fallbackText, rate || 0.9, { fromUserTap: true })
         );
       }
@@ -2193,14 +2193,14 @@
 
         if (!fromFallback) {
           const items = wordObj.phonemes.map((code, idx) => ({
-            src: './audio/p_' + code + '.mp3',
+            src: './audio/p_' + code + '.mp3?v=2',
             onStart: () => {
               tiles.forEach(tile => tile.classList.remove('is-speaking'));
               if (tiles[idx]) tiles[idx].classList.add('is-speaking');
             }
           }));
           items.push({
-            src: './audio/w_' + wordObj.word + '.mp3',
+            src: './audio/w_' + wordObj.word + '.mp3?v=2',
             onStart: () => {
               tiles.forEach(tile => tile.classList.remove('is-speaking'));
             }
