@@ -1,0 +1,2522 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>De Letter-Robot — Rustig spelen met klanken</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23FAF5EC'/%3E%3Crect x='14' y='18' width='36' height='30' rx='12' fill='%23DCE7EE' stroke='%23577E99' stroke-width='3'/%3E%3Ccircle cx='25' cy='32' r='3.5' fill='%233A332C'/%3E%3Ccircle cx='39' cy='32' r='3.5' fill='%233A332C'/%3E%3Ccircle cx='32' cy='10' r='4' fill='%23C67A5A'/%3E%3C/svg%3E" />
+  <meta name="description" content="Een rustige, niet-verslavende Nederlandse web-app voor groep 2 om spelenderwijs te wennen aan klanken, letters en korte woordjes." />
+  <style>
+    /* Reset scoped carefully without touching host :root tokens */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+    }
+
+    .app-shell {
+      --lr-bg: #FAF5EC;
+      --lr-bg-accent: #F2EADB;
+      --lr-card: #FFFDF8;
+      --lr-border: #E6DCCB;
+      --lr-border-strong: #D5C6AE;
+      --lr-text: #3A332C;
+      --lr-muted: #756A5E;
+      --lr-sage: #56826C;
+      --lr-sage-hover: #476E5A;
+      --lr-sage-soft: #EAF3EE;
+      --lr-sage-border: #BFD6C9;
+      --lr-terra: #C67A5A;
+      --lr-terra-hover: #B16748;
+      --lr-terra-soft: #FAF0EA;
+      --lr-terra-border: #E8CBBF;
+      --lr-blue: #577E99;
+      --lr-blue-hover: #466880;
+      --lr-blue-soft: #EDF4F8;
+      --lr-blue-border: #C4D6E3;
+      --lr-sand: #EFE6D6;
+      --lr-sleep-bg: #2B3140;
+      --lr-sleep-card: #343B4D;
+      --lr-sleep-border: #475068;
+      --lr-sleep-text: #F4EDE0;
+      --lr-sleep-muted: #C3BCC0;
+      --lr-sleep-gold: #E8D4A2;
+      --lr-shadow: 0 10px 28px rgba(58, 51, 44, 0.06);
+      --lr-shadow-soft: 0 4px 12px rgba(58, 51, 44, 0.05);
+      --lr-radius-lg: 28px;
+      --lr-radius-md: 20px;
+      --lr-radius-sm: 14px;
+      --lr-font: "Andika", "Quicksand", "Nunito", "Century Gothic", "Trebuchet MS", system-ui, -apple-system, sans-serif;
+
+      font-family: var(--lr-font);
+      background: radial-gradient(circle at 12% 10%, #FFFBF4 0%, var(--lr-bg) 52%, var(--lr-bg-accent) 100%);
+      color: var(--lr-text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 18px 18px 34px;
+      line-height: 1.5;
+      transition: background 450ms ease, color 450ms ease;
+      -webkit-font-smoothing: antialiased;
+      touch-action: manipulation;
+    }
+
+    .app-shell.is-sleeping {
+      background: radial-gradient(circle at 50% 18%, #3B4358 0%, var(--lr-sleep-bg) 62%, #222734 100%);
+      color: var(--lr-sleep-text);
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 820px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Top bar */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 48px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.12rem;
+      color: var(--lr-text);
+      letter-spacing: 0.01em;
+    }
+
+    .app-shell.is-sleeping .brand {
+      color: var(--lr-sleep-text);
+    }
+
+    .brand-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--lr-sage);
+      display: inline-block;
+    }
+
+    .app-shell.is-sleeping .brand-dot {
+      background: var(--lr-sleep-gold);
+    }
+
+    .top-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .chip-btn {
+      appearance: none;
+      border: 1.5px solid var(--lr-border);
+      background: var(--lr-card);
+      color: var(--lr-text);
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 600;
+      padding: 8px 14px;
+      min-height: 42px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 220ms ease, border-color 220ms ease, transform 180ms ease;
+    }
+
+    .chip-btn:hover {
+      background: var(--lr-sand);
+      border-color: var(--lr-border-strong);
+    }
+
+    .chip-btn:focus-visible {
+      outline: 3px solid var(--lr-blue);
+      outline-offset: 2px;
+    }
+
+    .chip-btn[aria-pressed="false"] {
+      color: var(--lr-muted);
+      background: #F6EFE2;
+    }
+
+    .app-shell.is-sleeping .chip-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: var(--lr-sleep-border);
+      color: var(--lr-sleep-muted);
+    }
+
+    .app-shell.is-sleeping .chip-btn:hover {
+      background: rgba(255, 255, 255, 0.11);
+      color: var(--lr-sleep-text);
+    }
+
+    /* Main Card */
+    .stage-card {
+      background: var(--lr-card);
+      border: 1.5px solid var(--lr-border);
+      border-radius: var(--lr-radius-lg);
+      box-shadow: var(--lr-shadow);
+      padding: clamp(18px, 3vw, 28px) clamp(20px, 4vw, 34px);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      transition: opacity 280ms ease, transform 280ms ease, background 350ms ease, border-color 350ms ease;
+    }
+
+    .stage-card.is-hidden {
+      display: none;
+    }
+
+    .app-shell.is-sleeping .stage-card {
+      background: var(--lr-sleep-card);
+      border-color: var(--lr-sleep-border);
+      box-shadow: 0 18px 40px rgba(14, 17, 26, 0.35);
+    }
+
+    /* Fade-in on screen change (calm, non-flashing) */
+    @keyframes calmAppear {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .calm-enter {
+      animation: calmAppear 320ms ease both;
+    }
+
+    /* Screen 1: Welcome / Theme Choice */
+    .hero-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      text-align: left;
+      flex-wrap: wrap;
+    }
+
+    .robot-wrap {
+      width: 112px;
+      height: 112px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .hero-copy {
+      max-width: 480px;
+    }
+
+    .hero-title {
+      margin: 0 0 6px;
+      font-size: clamp(1.65rem, 3.6vw, 2.2rem);
+      line-height: 1.2;
+      font-weight: 700;
+      color: var(--lr-text);
+      letter-spacing: -0.01em;
+    }
+
+    .hero-sub {
+      margin: 0;
+      font-size: clamp(1.02rem, 2vw, 1.15rem);
+      color: var(--lr-muted);
+    }
+
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .theme-btn {
+      appearance: none;
+      background: #FFFBF4;
+      border: 2px solid var(--lr-border);
+      border-radius: var(--lr-radius-md);
+      padding: 20px 18px 18px;
+      min-height: 170px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      font-family: inherit;
+      color: var(--lr-text);
+      box-shadow: var(--lr-shadow-soft);
+      transition: transform 220ms ease, border-color 220ms ease, background 220ms ease, box-shadow 220ms ease;
+    }
+
+    .theme-btn:hover {
+      transform: translateY(-2px);
+      background: #FFFFFF;
+      border-color: var(--lr-sage);
+      box-shadow: 0 10px 22px rgba(86, 130, 108, 0.12);
+    }
+
+    .theme-btn:active {
+      transform: translateY(0);
+    }
+
+    .theme-btn:focus-visible {
+      outline: 3px solid var(--lr-blue);
+      outline-offset: 2px;
+    }
+
+    .theme-art {
+      width: 96px;
+      height: 82px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 18px;
+      padding: 6px;
+    }
+
+    .theme-btn[data-theme="dieren"] .theme-art { background: #F5ECE1; }
+    .theme-btn[data-theme="ruimte"] .theme-art { background: #EBF0F5; }
+    .theme-btn[data-theme="voertuigen"] .theme-art { background: #F6ECE6; }
+    .theme-btn[data-theme="natuur"] .theme-art { background: #EAF2EC; }
+
+    .theme-label {
+      font-size: clamp(1.3rem, 2.5vw, 1.55rem);
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    .parent-intro-note {
+      font-size: 0.9rem;
+      color: var(--lr-muted);
+      text-align: center;
+      margin: 2px 0 0;
+    }
+
+    /* Screen 2: Practice */
+    .practice-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-bottom: 14px;
+      border-bottom: 1.5px solid #EFE7DA;
+    }
+
+    .theme-pill-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--lr-muted);
+    }
+
+    .pebble-progress {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pebble-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .pebble {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #E8DFCF;
+      border: 1.5px solid #D9CCB6;
+      transition: background 280ms ease, border-color 280ms ease, transform 280ms ease;
+    }
+
+    .pebble.is-done {
+      background: var(--lr-sage);
+      border-color: var(--lr-sage);
+    }
+
+    .pebble.is-current {
+      background: var(--lr-terra-soft);
+      border-color: var(--lr-terra);
+      transform: scale(1.14);
+    }
+
+    .progress-text {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--lr-muted);
+      white-space: nowrap;
+    }
+
+    /* Word visual area */
+    .word-showcase {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 2px 0 2px;
+    }
+
+    .picture-frame {
+      width: clamp(148px, 30vw, 196px);
+      height: clamp(124px, 24vw, 152px);
+      background: #FAF4E9;
+      border: 1.5px solid #E9DEC9;
+      border-radius: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      position: relative;
+    }
+
+    .picture-frame svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .robot-mini-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      max-width: 580px;
+      text-align: center;
+    }
+
+    .robot-mini {
+      width: 52px;
+      height: 52px;
+      flex-shrink: 0;
+    }
+
+    .prompt-bubble {
+      background: var(--lr-blue-soft);
+      border: 1.5px solid var(--lr-blue-border);
+      color: var(--lr-text);
+      padding: 12px 18px;
+      border-radius: 18px;
+      font-size: clamp(1.06rem, 2.2vw, 1.24rem);
+      font-weight: 600;
+      line-height: 1.4;
+      text-align: left;
+    }
+
+    /* Klank tiles */
+    .klank-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin: 4px 0;
+    }
+
+    .klank-tile {
+      appearance: none;
+      min-width: clamp(68px, 14vw, 94px);
+      min-height: clamp(78px, 16vw, 104px);
+      padding: 10px 14px;
+      border-radius: 22px;
+      border: 2.5px solid var(--lr-blue-border);
+      background: #FFFFFF;
+      color: var(--lr-text);
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      box-shadow: var(--lr-shadow-soft);
+      transition: background 240ms ease, border-color 240ms ease, transform 220ms ease;
+    }
+
+    .klank-tile:hover:not(:disabled) {
+      background: var(--lr-blue-soft);
+      border-color: var(--lr-blue);
+      transform: translateY(-2px);
+    }
+
+    .klank-tile:focus-visible {
+      outline: 3px solid var(--lr-blue);
+      outline-offset: 2px;
+    }
+
+    .klank-tile.is-missing {
+      border-style: dashed;
+      border-color: var(--lr-terra);
+      background: var(--lr-terra-soft);
+      color: var(--lr-terra);
+      cursor: default;
+    }
+
+    .klank-tile.is-filled {
+      border-color: var(--lr-sage);
+      background: var(--lr-sage-soft);
+    }
+
+    .klank-tile.is-speaking {
+      border-color: var(--lr-blue);
+      background: var(--lr-blue-soft);
+      transform: scale(1.05);
+    }
+
+    .tile-letter {
+      font-size: clamp(2.1rem, 5.2vw, 3.1rem);
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: 0.01em;
+    }
+
+    .tile-cue {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--lr-muted);
+      line-height: 1.2;
+    }
+
+    .klank-tile.is-missing .tile-cue {
+      color: var(--lr-terra);
+    }
+
+    .audio-helper-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .audio-notice {
+      font-size: 0.86rem;
+      color: var(--lr-muted);
+      text-align: center;
+      max-width: 520px;
+      background: #F6F0E4;
+      border: 1px solid var(--lr-border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      line-height: 1.4;
+    }
+
+    .soft-action-btn {
+      appearance: none;
+      border: 1.5px solid var(--lr-blue-border);
+      background: var(--lr-blue-soft);
+      color: var(--lr-blue-hover);
+      font-family: inherit;
+      font-size: 0.98rem;
+      font-weight: 700;
+      padding: 10px 18px;
+      min-height: 46px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 220ms ease, border-color 220ms ease;
+    }
+
+    .soft-action-btn:hover {
+      background: #DFECF4;
+      border-color: var(--lr-blue);
+    }
+
+    .soft-action-btn:focus-visible {
+      outline: 3px solid var(--lr-blue);
+      outline-offset: 2px;
+    }
+
+    /* Step 1: Choice buttons */
+    .interaction-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      width: 100%;
+    }
+
+    .choice-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      width: 100%;
+      max-width: 560px;
+    }
+
+    .klank-choice-btn {
+      appearance: none;
+      min-height: 84px;
+      padding: 10px 12px;
+      border-radius: 22px;
+      border: 2px solid var(--lr-border-strong);
+      background: #FFFBF4;
+      color: var(--lr-text);
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      box-shadow: var(--lr-shadow-soft);
+      transition: background 220ms ease, border-color 220ms ease, transform 200ms ease, opacity 220ms ease;
+    }
+
+    .klank-choice-btn:hover:not(:disabled) {
+      background: #FFFFFF;
+      border-color: var(--lr-blue);
+      transform: translateY(-2px);
+    }
+
+    .klank-choice-btn:focus-visible {
+      outline: 3px solid var(--lr-blue);
+      outline-offset: 2px;
+    }
+
+    .klank-choice-btn.is-gentle-miss {
+      background: var(--lr-terra-soft);
+      border-color: var(--lr-terra-border);
+      opacity: 0.78;
+    }
+
+    .klank-choice-btn.is-picked-correct {
+      background: var(--lr-sage-soft);
+      border-color: var(--lr-sage);
+    }
+
+    .choice-letter {
+      font-size: clamp(2rem, 4.6vw, 2.7rem);
+      font-weight: 700;
+      line-height: 1.08;
+    }
+
+    .choice-sound {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--lr-muted);
+    }
+
+    /* Step 2: Microphone */
+    .mic-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .mic-btn {
+      appearance: none;
+      border: 2px solid var(--lr-sage);
+      background: var(--lr-sage);
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: clamp(1.08rem, 2.4vw, 1.25rem);
+      font-weight: 700;
+      padding: 16px 28px;
+      min-height: 64px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      box-shadow: 0 8px 20px rgba(86, 130, 108, 0.22);
+      transition: background 240ms ease, transform 200ms ease, box-shadow 300ms ease;
+    }
+
+    .mic-btn:hover:not(:disabled) {
+      background: var(--lr-sage-hover);
+      transform: translateY(-1px);
+    }
+
+    .mic-btn:focus-visible {
+      outline: 3px solid var(--lr-blue);
+      outline-offset: 3px;
+    }
+
+    .mic-btn.is-listening {
+      background: var(--lr-sage-soft);
+      color: var(--lr-sage-hover);
+      box-shadow: 0 0 0 8px rgba(86, 130, 108, 0.16);
+    }
+
+    .mic-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    @keyframes calmBreath {
+      0%, 100% { box-shadow: 0 0 0 5px rgba(86, 130, 108, 0.14); }
+      50% { box-shadow: 0 0 0 11px rgba(86, 130, 108, 0.22); }
+    }
+
+    .mic-btn.is-listening {
+      animation: calmBreath 2.4s ease-in-out infinite;
+    }
+
+    .mic-status {
+      font-size: 0.96rem;
+      color: var(--lr-muted);
+      text-align: center;
+      min-height: 24px;
+      max-width: 520px;
+    }
+
+    .heard-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #F4EEE2;
+      border: 1px solid var(--lr-border);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.95rem;
+      color: var(--lr-text);
+    }
+
+    /* Feedback banner */
+    .feedback-box {
+      width: 100%;
+      max-width: 580px;
+      border-radius: 18px;
+      padding: 14px 18px;
+      font-size: clamp(1.02rem, 2.1vw, 1.14rem);
+      font-weight: 600;
+      text-align: center;
+      border: 1.5px solid transparent;
+      transition: opacity 250ms ease, background 250ms ease;
+    }
+
+    .feedback-box.is-empty {
+      display: none;
+    }
+
+    .feedback-box.is-guide {
+      background: var(--lr-terra-soft);
+      border-color: var(--lr-terra-border);
+      color: var(--lr-text);
+    }
+
+    .feedback-box.is-praise {
+      background: var(--lr-sage-soft);
+      border-color: var(--lr-sage-border);
+      color: #2B4C3B;
+    }
+
+    .next-btn {
+      appearance: none;
+      border: 2px solid var(--lr-sage);
+      background: var(--lr-sage);
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: clamp(1.06rem, 2.2vw, 1.2rem);
+      font-weight: 700;
+      padding: 14px 28px;
+      min-height: 58px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      transition: background 220ms ease, transform 180ms ease;
+    }
+
+    .next-btn:hover {
+      background: var(--lr-sage-hover);
+      transform: translateY(-1px);
+    }
+
+    .next-btn:focus-visible {
+      outline: 3px solid var(--lr-blue);
+      outline-offset: 2px;
+    }
+
+    /* Subtle parent mode footer bar */
+    .parent-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-top: 14px;
+      border-top: 1.5px dashed #E6DCCB;
+      margin-top: 4px;
+    }
+
+    .parent-label {
+      font-size: 0.85rem;
+      color: var(--lr-muted);
+    }
+
+    .parent-done-btn {
+      appearance: none;
+      border: 1.5px solid var(--lr-border-strong);
+      background: #F6F0E4;
+      color: #5C5247;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 8px 16px;
+      min-height: 40px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 220ms ease, border-color 220ms ease, color 220ms ease;
+    }
+
+    .parent-done-btn:hover {
+      background: var(--lr-sage-soft);
+      border-color: var(--lr-sage-border);
+      color: #2B4C3B;
+    }
+
+    .parent-done-btn:focus-visible {
+      outline: 3px solid var(--lr-blue);
+      outline-offset: 2px;
+    }
+
+    /* Screen 3: Hard Stop / Sleep Screen */
+    .sleep-content {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 20px;
+      padding: 12px 6px 6px;
+    }
+
+    .sleep-robot-wrap {
+      width: 170px;
+      height: 150px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .sleep-title {
+      margin: 0;
+      font-size: clamp(1.55rem, 3.6vw, 2.15rem);
+      line-height: 1.28;
+      font-weight: 700;
+      color: var(--lr-sleep-text);
+      max-width: 560px;
+    }
+
+    .sleep-sub {
+      margin: 0;
+      font-size: 1.05rem;
+      color: var(--lr-sleep-muted);
+      max-width: 480px;
+    }
+
+    .activity-card {
+      width: 100%;
+      max-width: 560px;
+      background: rgba(244, 237, 224, 0.08);
+      border: 1.5px solid rgba(232, 212, 162, 0.35);
+      border-radius: 22px;
+      padding: 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-align: left;
+    }
+
+    .activity-kicker {
+      font-size: 0.88rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--lr-sleep-gold);
+    }
+
+    .activity-text {
+      margin: 0;
+      font-size: clamp(1.12rem, 2.5vw, 1.32rem);
+      line-height: 1.45;
+      color: var(--lr-sleep-text);
+      font-weight: 600;
+    }
+
+    .sleep-footer {
+      margin-top: 8px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(244, 237, 224, 0.14);
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sleep-parent-btn {
+      appearance: none;
+      border: 1px solid rgba(244, 237, 224, 0.22);
+      background: transparent;
+      color: rgba(244, 237, 224, 0.65);
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 220ms ease, color 220ms ease;
+    }
+
+    .sleep-parent-btn:hover {
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--lr-sleep-text);
+    }
+
+    .confirm-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      font-size: 0.88rem;
+      color: var(--lr-sleep-muted);
+    }
+
+    .confirm-row.is-hidden {
+      display: none;
+    }
+
+    .confirm-yes-btn {
+      appearance: none;
+      border: 1px solid rgba(232, 212, 162, 0.45);
+      background: rgba(232, 212, 162, 0.16);
+      color: var(--lr-sleep-gold);
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .confirm-no-btn {
+      appearance: none;
+      border: 1px solid rgba(244, 237, 224, 0.22);
+      background: transparent;
+      color: var(--lr-sleep-muted);
+      font-family: inherit;
+      font-size: 0.85rem;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .is-hidden {
+      display: none !important;
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 600px) {
+      .app-shell {
+        padding: 12px 12px 26px;
+      }
+
+      .hero-row {
+        text-align: center;
+        gap: 12px;
+      }
+
+      .robot-wrap {
+        width: 92px;
+        height: 92px;
+      }
+
+      .theme-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+
+      .theme-btn {
+        min-height: 120px;
+        flex-direction: row;
+        justify-content: flex-start;
+        padding: 14px 18px;
+        gap: 18px;
+      }
+
+      .theme-art {
+        width: 82px;
+        height: 70px;
+        flex-shrink: 0;
+      }
+
+      .choice-grid {
+        gap: 10px;
+      }
+
+      .klank-choice-btn {
+        min-height: 84px;
+      }
+
+      .robot-mini-row {
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .prompt-bubble {
+        text-align: center;
+      }
+
+      .parent-bar {
+        justify-content: center;
+        text-align: center;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="appShell" class="app-shell">
+    <main class="app-container">
+      <!-- Top Bar -->
+      <header class="top-bar">
+        <div class="brand">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span>De Letter-Robot</span>
+        </div>
+        <div class="top-controls">
+          <button type="button" id="soundToggleBtn" class="chip-btn" aria-pressed="true">
+            <span id="soundToggleIcon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+              </svg>
+            </span>
+            <span id="soundToggleLabel">Geluid aan</span>
+          </button>
+          <button type="button" id="backHomeBtn" class="chip-btn is-hidden" aria-label="Kies een ander thema">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+            <span>Thema's</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- SCREEN 1: Theme Selection (Autonomie) -->
+      <section id="screenChoose" class="stage-card calm-enter" aria-labelledby="welcomeTitle">
+        <div class="hero-row">
+          <div class="robot-wrap" id="heroRobotSlot" aria-hidden="true"></div>
+          <div class="hero-copy">
+            <h1 id="welcomeTitle" class="hero-title">Hoi! Wat gaan we vandaag ontdekken?</h1>
+            <p class="hero-sub">Kies zelf waar we 5 korte woordjes over doen.</p>
+          </div>
+        </div>
+
+        <div id="themeGrid" class="theme-grid" role="group" aria-label="Kies een thema">
+          <!-- Theme buttons rendered by JS -->
+        </div>
+
+        <p class="parent-intro-note">
+          Voor ouders: er zijn geen punten of timers. Na 5 woordjes gaat de robot vanzelf slapen met een echte doe-opdracht.
+        </p>
+      </section>
+
+      <!-- SCREEN 2: Practice (Fonetische klanken + Spraakherkenning + Oudermodus) -->
+      <section id="screenPractice" class="stage-card is-hidden" aria-labelledby="practicePrompt">
+        <div class="practice-header">
+          <div class="theme-pill-label" id="currentThemeLabel">Thema</div>
+          <div class="pebble-progress" aria-live="polite">
+            <div class="pebble-dots" id="pebbleDots" aria-hidden="true"></div>
+            <span class="progress-text" id="progressText">Woord 1 van 5</span>
+          </div>
+        </div>
+
+        <div class="word-showcase">
+          <div class="picture-frame" id="wordPicture" aria-hidden="true"></div>
+
+          <div class="robot-mini-row">
+            <div class="robot-mini" id="practiceRobotSlot" aria-hidden="true"></div>
+            <div class="prompt-bubble" id="practicePrompt">Welke klank hoor je vooraan?</div>
+          </div>
+
+          <div class="klank-row" id="klankRow" aria-label="Klanken van het woord"></div>
+
+          <div class="audio-helper-row">
+            <button type="button" id="listenWordBtn" class="soft-action-btn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              </svg>
+              <span>Luister naar het woord</span>
+            </button>
+            <button type="button" id="blendSoundsBtn" class="soft-action-btn is-hidden">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+              </svg>
+              <span>Hoor de klanken</span>
+            </button>
+          </div>
+          <div id="audioNotice" class="audio-notice is-hidden" role="status" aria-live="polite"></div>
+        </div>
+
+        <!-- Step 1: Choose starting phonetic sound -->
+        <div id="stepOnePanel" class="interaction-panel">
+          <div class="choice-grid" id="choiceGrid" role="group" aria-label="Kies de beginklank"></div>
+        </div>
+
+        <!-- Step 2: Say the word aloud with nl-NL Web Speech API -->
+        <div id="stepTwoPanel" class="interaction-panel is-hidden">
+          <div class="mic-section">
+            <button type="button" id="micBtn" class="mic-btn">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"></path>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                <line x1="12" y1="19" x2="12" y2="22"></line>
+                <line x1="8" y1="22" x2="16" y2="22"></line>
+              </svg>
+              <span id="micBtnLabel">Zeg het woord hardop</span>
+            </button>
+            <div class="mic-status" id="micStatus" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <!-- Growth-oriented feedback -->
+        <div class="interaction-panel">
+          <div id="feedbackBox" class="feedback-box is-empty" role="status" aria-live="polite"></div>
+          <button type="button" id="nextWordBtn" class="next-btn is-hidden">
+            <span id="nextWordBtnLabel">Volgende woordje</span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Subtle parent mode bar -->
+        <div class="parent-bar">
+          <span class="parent-label">Oudermodus: lukt de microfoon of een stap even niet?</span>
+          <button type="button" id="parentDoneBtn" class="parent-done-btn">
+            <span>Samen gelukt</span>
+            <span aria-hidden="true">✓</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- SCREEN 3: Hard Stop & Real-world Activity -->
+      <section id="screenSleep" class="stage-card is-hidden" aria-labelledby="sleepTitle">
+        <div class="sleep-content">
+          <div class="sleep-robot-wrap" id="sleepRobotSlot" aria-hidden="true"></div>
+          <h1 id="sleepTitle" class="sleep-title">Lekker geoefend samen! De letter-robot gaat nu slapen.</h1>
+          <p class="sleep-sub">We hebben 5 woordjes rustig verkend. Tijd om in de echte wereld verder te spelen.</p>
+
+          <div class="activity-card">
+            <div class="activity-kicker" id="activityThemeKicker">Doe-opdracht voor nu</div>
+            <p class="activity-text" id="activityText"></p>
+          </div>
+
+          <div class="sleep-footer">
+            <button type="button" id="parentResetTrigger" class="sleep-parent-btn">
+              Oudermodus: klaarzetten voor een volgend potje
+            </button>
+            <div id="resetConfirmRow" class="confirm-row is-hidden">
+              <span>Weet je het zeker?</span>
+              <button type="button" id="confirmResetYes" class="confirm-yes-btn">Ja, nieuw keuzescherm</button>
+              <button type="button" id="confirmResetNo" class="confirm-no-btn">Toch slapen</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ---------------------------------------------------------------
+         1. Dutch Phonetic Sound Map (NO alphabet names!)
+            cue: gentle visual phonetic cue under the letter
+            tts: spoken Dutch approximation so SpeechSynthesis avoids
+                 letter names like 'em', 'en', 'vee', 'bee', 'kaa'
+         --------------------------------------------------------------- */
+      const PHONETICS = {
+        a:  { display: 'a',  cue: 'a',    tts: 'ah' },
+        aa: { display: 'aa', cue: 'aaa',  tts: 'aaa' },
+        b:  { display: 'b',  cue: 'buh',  tts: 'buh' },
+        d:  { display: 'd',  cue: 'duh',  tts: 'duh' },
+        e:  { display: 'e',  cue: 'e',    tts: 'eh' },
+        f:  { display: 'f',  cue: 'fff',  tts: 'fff' },
+        i:  { display: 'i',  cue: 'i',    tts: 'ih' },
+        ie: { display: 'ie', cue: 'ieee', tts: 'ieee' },
+        k:  { display: 'k',  cue: 'kuh',  tts: 'kuh' },
+        l:  { display: 'l',  cue: 'lll',  tts: 'lll' },
+        m:  { display: 'm',  cue: 'mmm',  tts: 'mmm' },
+        n:  { display: 'n',  cue: 'nnn',  tts: 'nnn' },
+        o:  { display: 'o',  cue: 'o',    tts: 'oh' },
+        oo: { display: 'oo', cue: 'ooo',  tts: 'ooo' },
+        p:  { display: 'p',  cue: 'puh',  tts: 'puh' },
+        r:  { display: 'r',  cue: 'rrr',  tts: 'rrr' },
+        s:  { display: 's',  cue: 'sss',  tts: 'sss' },
+        t:  { display: 't',  cue: 'tuh',  tts: 'tuh' },
+        u:  { display: 'u',  cue: 'u',    tts: 'uh' },
+        ui: { display: 'ui', cue: 'uui',  tts: 'uui' },
+        uu: { display: 'uu', cue: 'uuu',  tts: 'uuu' },
+        v:  { display: 'v',  cue: 'vvv',  tts: 'vvv' },
+        w:  { display: 'w',  cue: 'www',  tts: 'www' },
+        z:  { display: 'z',  cue: 'zzz',  tts: 'zzz' }
+      };
+
+      /* ---------------------------------------------------------------
+         2. Warm Custom Inline SVG Mascot (De Letter-Robot)
+            states: 'awake', 'listening', 'happy', 'sleeping'
+         --------------------------------------------------------------- */
+      function getRobotSVG(state) {
+        const isSleep = state === 'sleeping';
+        const isListen = state === 'listening';
+        const isHappy = state === 'happy';
+
+        const bodyFill = isSleep ? '#4A556E' : '#DCE7EE';
+        const bodyStroke = isSleep ? '#8E9BB8' : '#577E99';
+        const bellyFill = isSleep ? '#394156' : '#FFFDF8';
+        const antennaDot = isSleep ? '#E8D4A2' : (isListen ? '#56826C' : '#C67A5A');
+        const cheekFill = isSleep ? '#A77C7C' : '#E7A994';
+        const blushOpacity = isSleep ? '0.35' : '0.6';
+
+        let eyes = '';
+        let mouth = '';
+        let extra = '';
+
+        if (isSleep) {
+          eyes = `
+            <path d="M40 58 Q46 64 52 58" fill="none" stroke="#F4EDE0" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M68 58 Q74 64 80 58" fill="none" stroke="#F4EDE0" stroke-width="3.2" stroke-linecap="round"/>
+          `;
+          mouth = `<path d="M55 72 Q60 76 65 72" fill="none" stroke="#F4EDE0" stroke-width="2.6" stroke-linecap="round"/>`;
+          extra = `
+            <text x="93" y="28" fill="#E8D4A2" font-size="16" font-weight="700" font-family="Trebuchet MS, sans-serif">z</text>
+            <text x="106" y="18" fill="#E8D4A2" font-size="20" font-weight="700" font-family="Trebuchet MS, sans-serif" opacity="0.82">z</text>
+            <circle cx="24" cy="24" r="3" fill="#E8D4A2" opacity="0.7"/>
+            <circle cx="14" cy="40" r="2" fill="#E8D4A2" opacity="0.5"/>
+          `;
+        } else if (isListen) {
+          eyes = `
+            <circle cx="46" cy="57" r="6" fill="#3A332C"/>
+            <circle cx="48" cy="55" r="2" fill="#FFFDF8"/>
+            <circle cx="74" cy="57" r="6" fill="#3A332C"/>
+            <circle cx="76" cy="55" r="2" fill="#FFFDF8"/>
+          `;
+          mouth = `<ellipse cx="60" cy="72" rx="5" ry="4" fill="#56826C"/>`;
+          extra = `
+            <path d="M16 52 Q11 60 16 68" fill="none" stroke="#56826C" stroke-width="2.5" stroke-linecap="round" opacity="0.65"/>
+            <path d="M104 52 Q109 60 104 68" fill="none" stroke="#56826C" stroke-width="2.5" stroke-linecap="round" opacity="0.65"/>
+          `;
+        } else if (isHappy) {
+          eyes = `
+            <path d="M40 59 Q46 52 52 59" fill="none" stroke="#3A332C" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M68 59 Q74 52 80 59" fill="none" stroke="#3A332C" stroke-width="3.2" stroke-linecap="round"/>
+          `;
+          mouth = `<path d="M49 70 Q60 79 71 70" fill="none" stroke="#3A332C" stroke-width="3" stroke-linecap="round"/>`;
+        } else {
+          eyes = `
+            <circle cx="46" cy="57" r="5.5" fill="#3A332C"/>
+            <circle cx="48" cy="55" r="1.9" fill="#FFFDF8"/>
+            <circle cx="74" cy="57" r="5.5" fill="#3A332C"/>
+            <circle cx="76" cy="55" r="1.9" fill="#FFFDF8"/>
+          `;
+          mouth = `<path d="M51 71 Q60 77 69 71" fill="none" stroke="#3A332C" stroke-width="2.8" stroke-linecap="round"/>`;
+        }
+
+        return `
+          <svg viewBox="0 0 120 120" width="100%" height="100%" role="presentation">
+            ${extra}
+            <line x1="60" y1="30" x2="60" y2="16" stroke="${bodyStroke}" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="60" cy="14" r="6.5" fill="${antennaDot}"/>
+            <!-- Ears -->
+            <rect x="19" y="50" width="10" height="22" rx="5" fill="${antennaDot}" opacity="0.88"/>
+            <rect x="91" y="50" width="10" height="22" rx="5" fill="${antennaDot}" opacity="0.88"/>
+            <!-- Head -->
+            <rect x="27" y="30" width="66" height="58" rx="22" fill="${bodyFill}" stroke="${bodyStroke}" stroke-width="3.5"/>
+            <!-- Screen face -->
+            <rect x="35" y="42" width="50" height="36" rx="14" fill="${bellyFill}"/>
+            <!-- Cheeks -->
+            <circle cx="41" cy="67" r="4.5" fill="${cheekFill}" opacity="${blushOpacity}"/>
+            <circle cx="79" cy="67" r="4.5" fill="${cheekFill}" opacity="${blushOpacity}"/>
+            ${eyes}
+            ${mouth}
+            <!-- Little calm torso -->
+            <rect x="42" y="92" width="36" height="18" rx="9" fill="${bodyFill}" stroke="${bodyStroke}" stroke-width="3"/>
+            <circle cx="60" cy="101" r="4" fill="${antennaDot}"/>
+          </svg>
+        `;
+      }
+
+      /* ---------------------------------------------------------------
+         3. Warm Inline SVG Illustrations for 4 Themes & All 20 Words
+         --------------------------------------------------------------- */
+      const THEME_SVGS = {
+        dieren: `
+          <svg viewBox="0 0 110 90" width="100%" height="100%">
+            <ellipse cx="52" cy="52" rx="30" ry="20" fill="#D48B62"/>
+            <path d="M78 52 L98 37 L94 52 L98 67 Z" fill="#C67A5A"/>
+            <path d="M40 34 Q54 22 66 36" fill="#C67A5A"/>
+            <circle cx="38" cy="48" r="4" fill="#3A332C"/>
+            <circle cx="39" cy="47" r="1.4" fill="#FFFDF8"/>
+            <path d="M25 56 Q31 59 34 55" fill="none" stroke="#3A332C" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="22" cy="34" r="5" fill="#AED0DE" opacity="0.8"/>
+            <circle cx="15" cy="22" r="3.5" fill="#AED0DE" opacity="0.7"/>
+          </svg>`,
+        ruimte: `
+          <svg viewBox="0 0 110 90" width="100%" height="100%">
+            <circle cx="52" cy="46" r="28" fill="#E9D59E"/>
+            <circle cx="64" cy="38" r="24" fill="#EBF0F5"/>
+            <circle cx="38" cy="52" r="4" fill="#DAC280" opacity="0.6"/>
+            <circle cx="46" cy="64" r="3" fill="#DAC280" opacity="0.5"/>
+            <circle cx="84" cy="24" r="4" fill="#C67A5A" opacity="0.75"/>
+            <circle cx="92" cy="60" r="3" fill="#577E99" opacity="0.6"/>
+            <circle cx="22" cy="28" r="2.5" fill="#577E99" opacity="0.55"/>
+          </svg>`,
+        voertuigen: `
+          <svg viewBox="0 0 110 90" width="100%" height="100%">
+            <path d="M18 54 L92 54 L80 72 L30 72 Z" fill="#C67A5A"/>
+            <line x1="54" y1="54" x2="54" y2="14" stroke="#6E5D4F" stroke-width="4" stroke-linecap="round"/>
+            <path d="M56 16 L84 48 L56 48 Z" fill="#FFFDF8" stroke="#D8CEBE" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M51 22 L28 48 L51 48 Z" fill="#E8D4A2"/>
+            <path d="M12 74 Q26 68 40 74 T68 74 T98 74" fill="none" stroke="#577E99" stroke-width="3.5" stroke-linecap="round"/>
+          </svg>`,
+        natuur: `
+          <svg viewBox="0 0 110 90" width="100%" height="100%">
+            <rect x="49" y="50" width="12" height="28" rx="4" fill="#8C6D53"/>
+            <circle cx="55" cy="36" r="22" fill="#6E9A7D"/>
+            <circle cx="38" cy="44" r="15" fill="#56826C"/>
+            <circle cx="72" cy="44" r="15" fill="#7DA88A"/>
+            <path d="M22 78 Q55 72 88 78" fill="none" stroke="#9BB094" stroke-width="5" stroke-linecap="round"/>
+          </svg>`
+      };
+
+      const WORD_SVGS = {
+        /* DIEREN */
+        vis: `
+          <svg viewBox="0 0 180 140" width="100%" height="100%">
+            <rect x="0" y="0" width="180" height="140" rx="18" fill="#EBF4F8" opacity="0.55"/>
+            <path d="M12 114 Q36 106 60 114 T108 114 T156 114 T172 112" fill="none" stroke="#9BC0D4" stroke-width="3" stroke-linecap="round"/>
+            <ellipse cx="86" cy="74" rx="44" ry="29" fill="#D5865E"/>
+            <path d="M126 74 L156 50 L149 74 L156 98 Z" fill="#C67A5A" stroke="#B06647" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="M68 47 Q88 30 105 49" fill="#C67A5A"/>
+            <path d="M76 99 Q88 110 98 99" fill="#B86E4E"/>
+            <path d="M88 58 Q96 74 88 90" fill="none" stroke="#E9BCA3" stroke-width="3" stroke-linecap="round"/>
+            <path d="M102 60 Q110 74 102 88" fill="none" stroke="#E9BCA3" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="62" cy="67" r="6" fill="#FFFDF8"/>
+            <circle cx="60" cy="67" r="3.5" fill="#3A332C"/>
+            <path d="M44 79 Q51 84 57 79" fill="none" stroke="#3A332C" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="32" cy="48" r="6" fill="#B8D9E8"/>
+            <circle cx="24" cy="30" r="4" fill="#B8D9E8"/>
+          </svg>`,
+        kat: `
+          <svg viewBox="0 0 180 140" width="100%" height="100%">
+            <ellipse cx="90" cy="118" rx="42" ry="8" fill="#E6DCCB"/>
+            <ellipse cx="90" cy="96" rx="28" ry="22" fill="#D7B48D"/>
+            <path d="M114 106 Q142 106 138 82" fill="none" stroke="#C59D73" stroke-width="9" stroke-linecap="round"/>
+            <!-- Ears -->
+            <path d="M64 56 L60 26 L82 42 Z" fill="#D7B48D" stroke="#B68E64" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M116 56 L120 26 L98 42 Z" fill="#D7B48D" stroke="#B68E64" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M66 49 L64 34 L76 43 Z" fill="#E4B2A2"/>
+            <path d="M114 49 L116 34 L104 43 Z" fill="#E4B2A2"/>
+            <!-- Head -->
+            <circle cx="90" cy="62" r="30" fill="#D7B48D"/>
+            <circle cx="79" cy="58" r="4.2" fill="#3A332C"/>
+            <circle cx="101" cy="58" r="4.2" fill="#3A332C"/>
+            <circle cx="90" cy="67" r="3.8" fill="#C67A5A"/>
+            <path d="M84 72 Q90 77 96 72" fill="none" stroke="#3A332C" stroke-width="2.2" stroke-linecap="round"/>
+            <!-- Whiskers -->
+            <line x1="50" y1="64" x2="72" y2="66" stroke="#8C6D53" stroke-width="2" stroke-linecap="round"/>
+            <line x1="52" y1="73" x2="72" y2="71" stroke="#8C6D53" stroke-width="2" stroke-linecap="round"/>
+            <line x1="108" y1="66" x2="130" y2="64" stroke="#8C6D53" stroke-width="2" stroke-linecap="round"/>
+            <line x1="108" y1="71" x2="128" y2="73" stroke="#8C6D53" stroke-width="2" stroke-linecap="round"/>
+          </svg>`,
+        kip: `
+          <svg viewBox="0 0 180 140" width="100%" height="100%">
+            <ellipse cx="90" cy="118" rx="38" ry="7" fill="#E6DCCB"/>
+            <!-- Legs -->
+            <line x1="78" y1="98" x2="78" y2="116" stroke="#C98A48" stroke-width="4.5" stroke-linecap="round"/>
+            <line x1="100" y1="98" x2="100" y2="116" stroke="#C98A48" stroke-width="4.5" stroke-linecap="round"/>
+            <!-- Body -->
+            <ellipse cx="92" cy="80" rx="38" ry="26" fill="#F5EDE0" stroke="#DDD0BA" stroke-width="2"/>
+            <path d="M124 72 Q144 58 138 78 Q134 86 125 82" fill="#EDE0CA"/>
+            <!-- Wing -->
+            <path d="M76 76 Q96 66 110 82 Q96 95 76 86 Z" fill="#E3D3B8"/>
+            <!-- Head -->
+            <circle cx="66" cy="52" r="20" fill="#F5EDE0" stroke="#DDD0BA" stroke-width="2"/>
+            <!-- Comb -->
+            <path d="M58 34 Q63 22 68 33 Q73 20 79 34" fill="#C67A5A" stroke="#B16748" stroke-width="1.5" stroke-linejoin="round"/>
+            <!-- Beak -->
+            <path d="M47 50 L34 56 L47 61 Z" fill="#DDA15E"/>
+            <circle cx="59" cy="49" r="3.5" fill="#3A332C"/>
+          </svg>`,
+        vos: `
+          <svg viewBox="0 0 180 140" width="100%" height="100%">
+            <ellipse cx="90" cy="118" rx="46" ry="7" fill="#E6DCCB"/>
+            <!-- Bushy tail -->
+            <path d="M112 96 Q156 96 150 62 Q132 76 112 84 Z" fill="#C67A5A"/>
+            <path d="M148 64 Q152 72 142 78 Q138 69 148 64 Z" fill="#FFFDF8"/>
+            <!-- Body -->
+            <ellipse cx="88" cy="96" rx="30" ry="22" fill="#C67A5A"/>
+            <ellipse cx="84" cy="100" rx="14" ry="15" fill="#FAF2E6"/>
+            <!-- Ears -->
+            <path d="M58 58 L54 24 L80 42 Z" fill="#C67A5A"/>
+            <path d="M106 58 L110 24 L84 42 Z" fill="#C67A5A"/>
+            <path d="M62 50 L60 33 L74 44 Z" fill="#5D4A40"/>
+            <path d="M102 50 L104 33 L90 44 Z" fill="#5D4A40"/>
+            <!-- Face -->
+            <ellipse cx="82" cy="64" rx="28" ry="22" fill="#C67A5A"/>
+            <path d="M54 64 Q82 70 110 64 Q98 86 82 86 Q66 86 54 64 Z" fill="#FFFDF8"/>
+            <circle cx="71" cy="58" r="3.6" fill="#3A332C"/>
+            <circle cx="93" cy="58" r="3.6" fill="#3A332C"/>
+            <circle cx="82" cy="75" r="4.5" fill="#3A332C"/>
+          </svg>`,
+        duif: `
+          <svg viewBox="0 0 180 140" width="100%" height="100%">
+            <ellipse cx="90" cy="118" rx="38" ry="7" fill="#E6DCCB"/>
+            <line x1="82" y1="98" x2="80" y2="115" stroke="#C67A5A" stroke-width="3.5" stroke-linecap="round"/>
+            <line x1="98" y1="98" x2="100" y2="115" stroke="#C67A5A" stroke-width="3.5" stroke-linecap="round"/>
+            <path d="M56 76 Q64 46 88 54 Q112 62 128 74 Q146 78 148 92 Q128 96 112 96 Q84 106 60 92 Z" fill="#B9C7D1"/>
+            <path d="M78 72 Q100 58 122 80 Q100 94 78 86 Z" fill="#9AAEB9"/>
+            <circle cx="62" cy="54" r="17" fill="#C8D5DE"/>
+            <path d="M46 52 L34 57 L46 61 Z" fill="#DDA15E"/>
+            <circle cx="57" cy="52" r="3.3" fill="#3A332C"/>
+            <path d="M76 58 Q88 52 96 62" fill="none" stroke="#859BA9" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>`,
+
+        /* RUIMTE */
+        maan: `
+          <svg viewBox="0 0 180 140" width="100%" height="100%">
+            <rect x="0" y="0" width="180" height="140" rx="18" fill="#2E3648"/>
+            <circle cx="88" cy="70" r="42" fill="#EEDB9E"/>
+            <circle cx="107" cy="57" r="36" fill="#2E3648"/>
+            <circle cx="68" cy="78" r="6" fill="#DBC37D" opacity="0.7"/>
+            <circle cx="79" cy="96" r="4.5" fill="#DBC37D" opacity="0.6"/>
+            <circle cx="64" cy="52" r="3.5" fill="#DBC37D" opacity="0.55"/>
+            <circle cx="34" cy="36" r="3" fill="#F4EDE0" opacity="0.8"/>
+            <circle cx="144" cy="40" r="2.5" fill="#F4EDE0" opacity="0.7"/>
+            <circle cx="136" cy="98" r="3.5" fill="#F4EDE0" opacity="0.65"/>
+            <circle cx="40" cy="104" r="2.2" fill="#F4EDE0" opacity="0.6"/>
+          </svg>`,
+        zon: `
+          <svg viewBox="0 0 180 140" width="100%" height="100%">
+            <rect x="0" y="0" width="180" height="140" rx="18" fill="#EDF4F8"/>
+            <g stroke="#E0B05B" stroke-width="5" stroke-linecap="round">
+              <line x1="90" y1="16" x2="90" y2="28"/>
+              <line x1="90" y1="112" x2="90" y2="124"/>
+              <line x1="36" y1="70" x2="48" y2="70"/>
+              <line x1="132" y1="70" x2="144" y2="70"/>
+              <line x1="52" y1="32" x2="60" y2="40"/>
+              <line x1="120" y1="100" x2="128" y2="108"/>
+              <line x1="128" y1="32" x2="120" y2="40"/>
+              <line x1="60" y1="100" x2="52" y2="108"/>
+            </g>
+            <circle cx="90" cy="70" r="34" fill="#F0C86B"/>
+            <circle cx="79" cy="66" r="3.5" fill="#7D5C2B"/>
+            <circle cx="101" cy="66" r="3.5" fill="#7D5C2B"/>
+            <path d="M80 78 Q90 86 100 78" fill="none" stroke="#7D5C2B" stroke-width="2.8" stroke-linecap="round"/>
+          </svg>`,
+        vuur: `
+          <svg viewBox="0 0 180 140" width="100%" height="100%">
+            <rect x="0" y="0" width="180" height="140" rx="18" fill="#323847"/>
+            <!-- Small rocket nose & flames -->
+            <rect x="76" y="18" width="28" height="34" rx="10" fill="#DDE5EC"/>
+            <path d="M76 28 Q90 8 104 28 Z" fill="#C67A5A"/>
+            <circle cx="90" cy="36" r="6" fill="#577E99"/>
+            <!-- Fire flame -->
+            <path d="M90 124 Q58 102 68 72 Q76 58 84 68 Q90 48 102 66 Q116 58 118 82 Q122 104 90 124 Z" fill="#D97F4A"/>
+            <path d="M90 116 Q72 100 78 82 Q84 72 90 80 Q96 68 104 82 Q110 98 90 116 Z" fill="#F2C86B"/>
+          </svg>`,
+        pak: `
+          <svg viewBox="0 0 180 140" width="100%" height="100%">
+            <rect x="0" y="0" width="180" height="140" rx="18" fill="#EBF0F5"/>
+            <!-- Astronaut suit (ruimtepak) -->
+            <rect x="66" y="62" width="48" height="44" rx="14" fill="#FFFDF8" stroke="#8FA1B0" stroke-width="3"/>
+            <rect x="46" y="68" width="22" height="14" rx="7" fill="#FFFDF8" stroke="#8FA1B0" stroke-width="3"/>
+            <rect x="112" y="68" width="22" height="14" rx="7" fill="#FFFDF8" stroke="#8FA1B0" stroke-width="3"/>
+            <rect x="70" y="102" width="16" height="24" rx="7" fill="#FFFDF8" stroke="#8FA1B0" stroke-width="3"/>
+            <rect x="94" y="102" width="16" height="24" rx="7" fill="#FFFDF8" stroke="#8FA1B0" stroke-width="3"/>
+            <rect x="78" y="72" width="24" height="16" rx="5" fill="#DCE7EE" stroke="#8FA1B0" stroke-width="2"/>
+            <circle cx="84" cy="80" r="3" fill="#C67A5A"/>
+            <circle cx="95" cy="80" r="3" fill="#56826C"/>
+            <!-- Helmet -->
+            <circle cx="90" cy="40" r="26" fill="#FFFDF8" stroke="#8FA1B0" stroke-width="3"/>
+            <rect x="71" y="28" width="38" height="22" rx="10" fill="#577E99"/>
+            <path d="M77 33 Q86 30 92 34" fill="none" stroke="#BBD6E6" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>`,
+        ster: `
+          <svg viewBox="0 0 180 140" width="100%" height="100%">
+            <rect x="0" y="0" width="180" height="140" rx="18" fill="#2E3648"/>
+            <path d="M90 20 L103 54 L140 56 L111 78 L120 114 L90 93 L60 114 L69 78 L40 56 L77 54 Z" fill="#F0D07B" stroke="#E0B655" stroke-width="3" stroke-linejoin="round"/>
+            <circle cx="82" cy="68" r="3.2" fill="#594722"/>
+            <circle cx="98" cy="68" r="3.2" fill="#594722"/>
+            <path d="M84 78 Q90 83 96 78" fill="none" stroke="#594722" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="34" cy="36" r="2.5" fill="#F4EDE0" opacity="0.6"/>
+            <circle cx="148" cy="96" r="3" fill="#F4EDE0" opacity="0.6"/>
+          </svg>`,
+
+        /* VOERTUIGEN */
+        boot: `
+          <svg viewBox="0 0 180 140" width="100%" height="100%">
+            <rect x="0" y="0" width="180" height="140" rx="18" fill="#EDF4F8"/>
+            <path d="M28 84 L152 84 L132 110 L48 110 Z" fill="#C67A5A" stroke="#AD6445" stroke-width="2" stroke-linejoin="round"/>
+            <line x1="88" y1="84" x2="88" y2="22" stroke="#6E5D4F" stroke-width="5" stroke-linecap="round"/>
+            <path d="M92 26 L138 76 L92 76 Z" fill="#FFFDF8" stroke="#D5C8B5" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M84 36 L44 76 L84 76 Z" fill="#E8D4A2" stroke="#D6BC7C" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M16 112 Q36 104 56 112 T96 112 T136 112 T164 112" fill="none" stroke="#577E99" stroke-width="4" stroke-linecap="round"/>
+          </svg>`,
+        bus: `
+          <svg viewBox="0 0 180 140" width="100%" height="100%">
+            <line x1="16" y1="112" x2="164" y2="112" stroke="#D5C8B5" stroke-width="4" stroke-linecap="round"/>
+            <rect x="24" y="42" width="132" height="58" rx="14" fill="#E5BA62" stroke="#C69A42" stroke-width="2.5"/>
+            <rect x="34" y="52" width="26" height="22" rx="5" fill="#DCEAF2"/>
+            <rect x="66" y="52" width="26" height="22" rx="5" fill="#DCEAF2"/>
+            <rect x="98" y="52" width="26" height="22" rx="5" fill="#DCEAF2"/>
+            <rect x="130" y="52" width="18" height="36" rx="5" fill="#DCEAF2"/>
+            <line x1="24" y1="84" x2="128" y2="84" stroke="#C67A5A" stroke-width="4"/>
+            <circle cx="54" cy="101" r="13" fill="#463E36"/>
+            <circle cx="54" cy="101" r="5" fill="#EAE2D5"/>
+            <circle cx="122" cy="101" r="13" fill="#463E36"/>
+            <circle cx="122" cy="101" r="5" fill="#EAE2D5"/>
+          </svg>`,
+        kar: `
+          <svg viewBox="0 0 180 140" width="100%" height="100%">
+            <line x1="16" y1="114" x2="164" y2="114" stroke="#D5C8B5" stroke-width="4" stroke-linecap="round"/>
+            <!-- Handle -->
+            <path d="M46 78 L22 46" stroke="#756A5E" stroke-width="5" stroke-linecap="round"/>
+            <circle cx="20" cy="44" r="5" fill="#C67A5A"/>
+            <!-- Cart bed -->
+            <rect x="44" y="60" width="96" height="34" rx="8" fill="#56826C" stroke="#426754" stroke-width="2.5"/>
+            <rect x="44" y="70" width="96" height="8" fill="#6D9B83"/>
+            <circle cx="66" cy="99" r="14" fill="#463E36"/>
+            <circle cx="66" cy="99" r="5.5" fill="#EAE2D5"/>
+            <circle cx="118" cy="99" r="14" fill="#463E36"/>
+            <circle cx="118" cy="99" r="5.5" fill="#EAE2D5"/>
+          </svg>`,
+        wiel: `
+          <svg viewBox="0 0 180 140" width="100%" height="100%">
+            <circle cx="90" cy="70" r="46" fill="none" stroke="#463E36" stroke-width="11"/>
+            <circle cx="90" cy="70" r="34" fill="none" stroke="#C5B6A0" stroke-width="3"/>
+            <g stroke="#8C7E6E" stroke-width="3.2" stroke-linecap="round">
+              <line x1="90" y1="36" x2="90" y2="104"/>
+              <line x1="56" y1="70" x2="124" y2="70"/>
+              <line x1="66" y1="46" x2="114" y2="94"/>
+              <line x1="114" y1="46" x2="66" y2="94"/>
+            </g>
+            <circle cx="90" cy="70" r="11" fill="#C67A5A"/>
+            <circle cx="90" cy="70" r="4.5" fill="#FFFDF8"/>
+          </svg>`,
+        bel: `
+          <svg viewBox="0 0 180 140" width="100%" height="100%">
+            <!-- Classic bike/door bell -->
+            <rect x="64" y="94" width="52" height="14" rx="6" fill="#6E5D4F"/>
+            <path d="M52 94 A38 38 0 0 1 128 94 Z" fill="#E3B962" stroke="#BF9540" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M74 62 Q86 52 100 58" fill="none" stroke="#F8E7BA" stroke-width="4" stroke-linecap="round"/>
+            <rect x="85" y="42" width="10" height="12" rx="4" fill="#BF9540"/>
+            <!-- Sound waves -->
+            <path d="M36 62 Q28 72 36 82" fill="none" stroke="#577E99" stroke-width="3" stroke-linecap="round"/>
+            <path d="M144 62 Q152 72 144 82" fill="none" stroke="#577E99" stroke-width="3" stroke-linecap="round"/>
+            <path d="M26 54 Q15 72 26 90" fill="none" stroke="#577E99" stroke-width="2.5" stroke-linecap="round" opacity="0.65"/>
+            <path d="M154 54 Q165 72 154 90" fill="none" stroke="#577E99" stroke-width="2.5" stroke-linecap="round" opacity="0.65"/>
+          </svg>`,
+
+        /* NATUUR */
+        boom: `
+          <svg viewBox="0 0 180 140" width="100%" height="100%">
+            <ellipse cx="90" cy="118" rx="44" ry="8" fill="#DCE6D7"/>
+            <rect x="78" y="72" width="24" height="46" rx="6" fill="#8C6D53"/>
+            <circle cx="90" cy="50" r="32" fill="#6E9A7D"/>
+            <circle cx="66" cy="62" r="22" fill="#56826C"/>
+            <circle cx="114" cy="62" r="22" fill="#7CA88A"/>
+            <circle cx="78" cy="48" r="6" fill="#C67A5A"/>
+            <circle cx="105" cy="58" r="5.5" fill="#C67A5A"/>
+          </svg>`,
+        roos: `
+          <svg viewBox="0 0 180 140" width="100%" height="100%">
+            <line x1="90" y1="62" x2="90" y2="122" stroke="#56826C" stroke-width="6" stroke-linecap="round"/>
+            <path d="M90 92 Q66 80 62 96 Q74 106 90 98 Z" fill="#6E9A7D"/>
+            <path d="M90 102 Q114 90 118 106 Q106 116 90 108 Z" fill="#6E9A7D"/>
+            <circle cx="90" cy="48" r="26" fill="#C97373"/>
+            <path d="M74 44 Q90 28 106 44 Q102 64 90 62 Q76 62 74 44 Z" fill="#D98B8B"/>
+            <path d="M81 46 Q90 36 99 46 Q96 56 89 55 Q82 54 84 47" fill="none" stroke="#FFF2EE" stroke-width="2.6" stroke-linecap="round"/>
+          </svg>`,
+        tak: `
+          <svg viewBox="0 0 180 140" width="100%" height="100%">
+            <path d="M26 102 L148 44" stroke="#8C6D53" stroke-width="9" stroke-linecap="round"/>
+            <path d="M84 74 L98 40" stroke="#8C6D53" stroke-width="6" stroke-linecap="round"/>
+            <path d="M116 58 L138 68" stroke="#8C6D53" stroke-width="5" stroke-linecap="round"/>
+            <!-- Small leaves -->
+            <path d="M98 40 Q106 20 120 30 Q112 44 98 40 Z" fill="#6E9A7D"/>
+            <path d="M138 68 Q156 68 148 84 Q134 80 138 68 Z" fill="#56826C"/>
+            <path d="M56 88 Q40 72 56 62 Q66 76 56 88 Z" fill="#7CA88A"/>
+          </svg>`,
+        bos: `
+          <svg viewBox="0 0 180 140" width="100%" height="100%">
+            <ellipse cx="90" cy="118" rx="68" ry="8" fill="#DCE6D7"/>
+            <!-- Left pine tree -->
+            <rect x="44" y="88" width="12" height="28" rx="3" fill="#8C6D53"/>
+            <path d="M50 38 L24 88 L76 88 Z" fill="#56826C" stroke="#56826C" stroke-width="4" stroke-linejoin="round"/>
+            <!-- Right pine tree -->
+            <rect x="124" y="86" width="12" height="30" rx="3" fill="#8C6D53"/>
+            <path d="M130 34 L104 86 L156 86 Z" fill="#6E9A7D" stroke="#6E9A7D" stroke-width="4" stroke-linejoin="round"/>
+            <!-- Center round tree -->
+            <rect x="83" y="76" width="14" height="42" rx="4" fill="#7B5E47"/>
+            <circle cx="90" cy="58" r="24" fill="#7CA88A"/>
+            <circle cx="76" cy="68" r="15" fill="#6E9A7D"/>
+            <circle cx="104" cy="68" r="15" fill="#56826C"/>
+          </svg>`,
+        tuin: `
+          <svg viewBox="0 0 180 140" width="100%" height="100%">
+            <rect x="14" y="90" width="152" height="30" rx="14" fill="#8FBC98"/>
+            <!-- Fence -->
+            <rect x="24" y="64" width="132" height="8" rx="3" fill="#E6D8C2"/>
+            <rect x="34" y="46" width="14" height="46" rx="4" fill="#F2E7D5" stroke="#D5C4AA" stroke-width="1.5"/>
+            <rect x="64" y="46" width="14" height="46" rx="4" fill="#F2E7D5" stroke="#D5C4AA" stroke-width="1.5"/>
+            <rect x="94" y="46" width="14" height="46" rx="4" fill="#F2E7D5" stroke="#D5C4AA" stroke-width="1.5"/>
+            <rect x="124" y="46" width="14" height="46" rx="4" fill="#F2E7D5" stroke="#D5C4AA" stroke-width="1.5"/>
+            <!-- Little garden flowers -->
+            <line x1="56" y1="86" x2="56" y2="106" stroke="#456B56" stroke-width="3.5" stroke-linecap="round"/>
+            <circle cx="56" cy="82" r="9" fill="#E5BA62"/>
+            <circle cx="56" cy="82" r="4" fill="#C67A5A"/>
+            <line x1="114" y1="88" x2="114" y2="108" stroke="#456B56" stroke-width="3.5" stroke-linecap="round"/>
+            <circle cx="114" cy="84" r="9" fill="#D98B8B"/>
+            <circle cx="114" cy="84" r="4" fill="#F5DF9D"/>
+          </svg>`
+      };
+
+      /* ---------------------------------------------------------------
+         4. Themes, 5 Klankzuivere Words Each, & Real-World Activities
+         --------------------------------------------------------------- */
+      const THEMES = {
+        dieren: {
+          id: 'dieren',
+          label: 'Dieren',
+          words: [
+            { word: 'vis',  phonemes: ['v', 'i', 's'],  distractors: ['m', 'k'], aliases: ['vis', 'visje', 'vissen'] },
+            { word: 'kat',  phonemes: ['k', 'a', 't'],  distractors: ['s', 'p'], aliases: ['kat', 'katje', 'katten', 'poes'] },
+            { word: 'kip',  phonemes: ['k', 'i', 'p'],  distractors: ['b', 'r'], aliases: ['kip', 'kipje', 'kippen'] },
+            { word: 'vos',  phonemes: ['v', 'o', 's'],  distractors: ['z', 't'], aliases: ['vos', 'vosje', 'vossen'] },
+            { word: 'duif', phonemes: ['d', 'ui', 'f'], distractors: ['b', 'w'], aliases: ['duif', 'duifje', 'duiven'] }
+          ],
+          activities: [
+            'Loop als een stille kat naar de voordeur en zeg zachtjes de klank mmm of sss.',
+            'Zoek een knuffel of plaatje van een dier en luister samen naar de eerste klank!',
+            'Doe een vis na in de woonkamer en zoek iets blauws dat op water lijkt.'
+          ]
+        },
+        ruimte: {
+          id: 'ruimte',
+          label: 'Ruimte',
+          words: [
+            { word: 'maan', phonemes: ['m', 'aa', 'n'], distractors: ['s', 'k'], aliases: ['maan', 'maantje'] },
+            { word: 'zon',  phonemes: ['z', 'o', 'n'],  distractors: ['m', 'b'], aliases: ['zon', 'zonnetje'] },
+            { word: 'vuur', phonemes: ['v', 'uu', 'r'], distractors: ['r', 'p'], aliases: ['vuur', 'vuurtje'] },
+            { word: 'pak',  phonemes: ['p', 'a', 'k'],  distractors: ['t', 'm'], aliases: ['pak', 'ruimtepak', 'pakje'] },
+            { word: 'ster', phonemes: ['s', 't', 'e', 'r'], distractors: ['l', 'b'], aliases: ['ster', 'sterretje', 'sterren'] }
+          ],
+          activities: [
+            'Kijk even uit het raam: zie je de maan, de zon, of iets dat glimt als een ster?',
+            'Tel samen rustig van vijf naar nul en doe één grote ruimtesprong op de bank of buiten!',
+            'Zoek in huis iets dat rond is als de maan en zeg samen de klank mmm!'
+          ]
+        },
+        voertuigen: {
+          id: 'voertuigen',
+          label: 'Voertuigen',
+          words: [
+            { word: 'boot', phonemes: ['b', 'oo', 't'], distractors: ['m', 's'], aliases: ['boot', 'bootje', 'boten'] },
+            { word: 'bus',  phonemes: ['b', 'u', 's'],  distractors: ['k', 'v'], aliases: ['bus', 'busje', 'bussen'] },
+            { word: 'kar',  phonemes: ['k', 'a', 'r'],  distractors: ['r', 'd'], aliases: ['kar', 'karretje'] },
+            { word: 'wiel', phonemes: ['w', 'ie', 'l'], distractors: ['m', 'p'], aliases: ['wiel', 'wieltje', 'wielen'] },
+            { word: 'bel',  phonemes: ['b', 'e', 'l'],  distractors: ['t', 'z'], aliases: ['bel', 'fietsbel', 'belletje'] }
+          ],
+          activities: [
+            'Kijk buiten of door het raam of je een wiel of een bootje ziet en klap het woord in stukjes!',
+            'Zoek in huis iets dat kan rollen en zeg samen de eerste klank ervan.',
+            'Maak een denkbeeldig stuur en rijd heel rustig naar de keuken zonder lawaai te maken!'
+          ]
+        },
+        natuur: {
+          id: 'natuur',
+          label: 'Natuur',
+          words: [
+            { word: 'boom', phonemes: ['b', 'oo', 'm'], distractors: ['r', 's'], aliases: ['boom', 'boompje', 'bomen'] },
+            { word: 'roos', phonemes: ['r', 'oo', 's'], distractors: ['m', 'k'], aliases: ['roos', 'roosje', 'rozen'] },
+            { word: 'tak',  phonemes: ['t', 'a', 'k'],  distractors: ['p', 'm'], aliases: ['tak', 'takje', 'takken'] },
+            { word: 'bos',  phonemes: ['b', 'o', 's'],  distractors: ['z', 'l'], aliases: ['bos', 'bosje'] },
+            { word: 'tuin', phonemes: ['t', 'ui', 'n'], distractors: ['v', 'k'], aliases: ['tuin', 'tuintje'] }
+          ],
+          activities: [
+            'Zoek buiten een tak of steen die begint met de klank sss of ttt!',
+            'Kijk even buiten of in de tuin: vind een blaadje en voel of het zacht of ruw is.',
+            'Zoek iets groens in huis of buiten en zeg samen zachtjes welke klank je vooraan hoort!'
+          ]
+        }
+      };
+
+      const TOTAL_WORDS = 5;
+
+      /* ---------------------------------------------------------------
+         5. State
+         --------------------------------------------------------------- */
+      const state = {
+        screen: 'choose', // 'choose' | 'practice' | 'sleep'
+        themeId: null,
+        wordIndex: 0,
+        step: 1, // 1 = beginklank kiezen, 2 = hardop zeggen, 3 = klaar met woord
+        soundEnabled: true,
+        isListening: false,
+        choices: [],
+        completedViaParent: false,
+        recognition: null,
+        blendTimers: [],
+        currentUtterances: [],
+        speechCheckTimer: null,
+        speechStartedOnce: false,
+        audioCtx: null
+      };
+
+      /* ---------------------------------------------------------------
+         6. DOM References
+         --------------------------------------------------------------- */
+      const el = {
+        appShell: document.getElementById('appShell'),
+        soundToggleBtn: document.getElementById('soundToggleBtn'),
+        soundToggleIcon: document.getElementById('soundToggleIcon'),
+        soundToggleLabel: document.getElementById('soundToggleLabel'),
+        backHomeBtn: document.getElementById('backHomeBtn'),
+
+        screenChoose: document.getElementById('screenChoose'),
+        heroRobotSlot: document.getElementById('heroRobotSlot'),
+        themeGrid: document.getElementById('themeGrid'),
+
+        screenPractice: document.getElementById('screenPractice'),
+        currentThemeLabel: document.getElementById('currentThemeLabel'),
+        pebbleDots: document.getElementById('pebbleDots'),
+        progressText: document.getElementById('progressText'),
+        wordPicture: document.getElementById('wordPicture'),
+        practiceRobotSlot: document.getElementById('practiceRobotSlot'),
+        practicePrompt: document.getElementById('practicePrompt'),
+        klankRow: document.getElementById('klankRow'),
+        listenWordBtn: document.getElementById('listenWordBtn'),
+        blendSoundsBtn: document.getElementById('blendSoundsBtn'),
+        audioNotice: document.getElementById('audioNotice'),
+        stepOnePanel: document.getElementById('stepOnePanel'),
+        choiceGrid: document.getElementById('choiceGrid'),
+        stepTwoPanel: document.getElementById('stepTwoPanel'),
+        micBtn: document.getElementById('micBtn'),
+        micBtnLabel: document.getElementById('micBtnLabel'),
+        micStatus: document.getElementById('micStatus'),
+        feedbackBox: document.getElementById('feedbackBox'),
+        nextWordBtn: document.getElementById('nextWordBtn'),
+        nextWordBtnLabel: document.getElementById('nextWordBtnLabel'),
+        parentDoneBtn: document.getElementById('parentDoneBtn'),
+
+        screenSleep: document.getElementById('screenSleep'),
+        sleepRobotSlot: document.getElementById('sleepRobotSlot'),
+        activityThemeKicker: document.getElementById('activityThemeKicker'),
+        activityText: document.getElementById('activityText'),
+        parentResetTrigger: document.getElementById('parentResetTrigger'),
+        resetConfirmRow: document.getElementById('resetConfirmRow'),
+        confirmResetYes: document.getElementById('confirmResetYes'),
+        confirmResetNo: document.getElementById('confirmResetNo')
+      };
+
+      /* ---------------------------------------------------------------
+         7. Helpers: Phonetic Speech Synthesis, Soft Chime & Blending
+         --------------------------------------------------------------- */
+      const AUDIO_BLOCKED_MSG = 'Spraakgeluid wordt in deze preview soms geblokkeerd (of je telefoon staat op stil). Je kunt de klanken samen voorlezen, of de app openen als losse website.';
+
+      function clearBlendTimers() {
+        while (state.blendTimers.length > 0) {
+          clearTimeout(state.blendTimers.pop());
+        }
+      }
+
+      function clearSpeechCheckTimer() {
+        if (state.speechCheckTimer) {
+          clearTimeout(state.speechCheckTimer);
+          state.speechCheckTimer = null;
+        }
+      }
+
+      function showAudioNotice(message) {
+        if (!el.audioNotice || !state.soundEnabled) return;
+        el.audioNotice.textContent = message || AUDIO_BLOCKED_MSG;
+        el.audioNotice.classList.remove('is-hidden');
+      }
+
+      function hideAudioNotice() {
+        if (!el.audioNotice) return;
+        el.audioNotice.classList.add('is-hidden');
+      }
+
+      function unlockAudio() {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          if (!state.audioCtx) {
+            state.audioCtx = new AudioCtx();
+          }
+          if (state.audioCtx.state === 'suspended') {
+            state.audioCtx.resume().catch(() => {});
+          }
+          return state.audioCtx;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function playSoftChime(freq, duration) {
+        if (!state.soundEnabled) return;
+        const ctx = unlockAudio();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime;
+          const dur = typeof duration === 'number' ? duration : 0.16;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(typeof freq === 'number' ? freq : 440, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.045, now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.02);
+        } catch (_) {}
+      }
+
+      function stopSpeech() {
+        clearBlendTimers();
+        clearSpeechCheckTimer();
+        state.currentUtterances = [];
+        if (window.speechSynthesis) {
+          try {
+            if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+              window.speechSynthesis.cancel();
+            }
+          } catch (_) {}
+        }
+      }
+
+      function pickDutchVoice() {
+        if (!window.speechSynthesis) return null;
+        const voices = window.speechSynthesis.getVoices() || [];
+        const normLang = v => (v.lang || '').toLowerCase().replace(/_/g, '-');
+        return voices.find(v => normLang(v).startsWith('nl-nl'))
+            || voices.find(v => normLang(v).startsWith('nl'))
+            || null;
+      }
+
+      function createDutchUtterance(text, rate) {
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'nl-NL';
+        utter.rate = typeof rate === 'number' ? rate : 0.85;
+        utter.pitch = 1.02;
+        const voice = pickDutchVoice();
+        if (voice) utter.voice = voice;
+        return utter;
+      }
+
+      function speakDutch(text, rate, opts) {
+        if (!state.soundEnabled || !text) return;
+        const fromUserTap = Boolean(opts && opts.fromUserTap);
+        if (fromUserTap) unlockAudio();
+
+        if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance === 'undefined') {
+          showAudioNotice();
+          return;
+        }
+
+        try {
+          clearSpeechCheckTimer();
+          if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+            window.speechSynthesis.cancel();
+          }
+          if (window.speechSynthesis.paused) {
+            window.speechSynthesis.resume();
+          }
+
+          state.currentUtterances = [];
+          const utter = createDutchUtterance(text, rate);
+
+          utter.onstart = function () {
+            state.speechStartedOnce = true;
+            clearSpeechCheckTimer();
+            hideAudioNotice();
+          };
+          utter.onerror = function (e) {
+            clearSpeechCheckTimer();
+            const err = e && e.error;
+            if (err !== 'canceled' && err !== 'interrupted') {
+              showAudioNotice();
+            }
+          };
+          utter.onend = function () {
+            state.currentUtterances = state.currentUtterances.filter(u => u !== utter);
+          };
+
+          state.currentUtterances.push(utter);
+          window.speechSynthesis.speak(utter);
+
+          if (fromUserTap && !state.speechStartedOnce) {
+            state.speechCheckTimer = setTimeout(() => {
+              if (!state.speechStartedOnce && state.soundEnabled) {
+                showAudioNotice();
+              }
+            }, 750);
+          }
+        } catch (_) {
+          showAudioNotice();
+        }
+      }
+
+      function speakPhoneme(code, opts) {
+        const info = PHONETICS[code];
+        if (!info) return;
+        speakDutch(info.tts, 0.78, opts);
+      }
+
+      function speakWordSlow(wordObj, opts) {
+        speakDutch(wordObj.word, 0.82, opts);
+      }
+
+      function playBlendSequence(wordObj) {
+        if (!state.soundEnabled) return;
+        unlockAudio();
+        stopSpeech();
+
+        const tiles = el.klankRow.querySelectorAll('.klank-tile');
+
+        if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance === 'undefined') {
+          showAudioNotice();
+          wordObj.phonemes.forEach((_, idx) => {
+            const t = setTimeout(() => {
+              tiles.forEach(tile => tile.classList.remove('is-speaking'));
+              if (tiles[idx]) tiles[idx].classList.add('is-speaking');
+              playSoftChime(392 + idx * 44, 0.16);
+            }, idx * 620);
+            state.blendTimers.push(t);
+          });
+          const tEnd = setTimeout(() => {
+            tiles.forEach(tile => tile.classList.remove('is-speaking'));
+          }, wordObj.phonemes.length * 620 + 220);
+          state.blendTimers.push(tEnd);
+          return;
+        }
+
+        try {
+          if (window.speechSynthesis.paused) {
+            window.speechSynthesis.resume();
+          }
+
+          state.currentUtterances = [];
+
+          // Queue all utterances synchronously inside the user click handler
+          // so iOS Safari preserves gesture activation for every klank.
+          wordObj.phonemes.forEach((code, idx) => {
+            const info = PHONETICS[code];
+            if (!info) return;
+            const utter = createDutchUtterance(info.tts, 0.76);
+            utter.onstart = function () {
+              state.speechStartedOnce = true;
+              clearSpeechCheckTimer();
+              hideAudioNotice();
+              tiles.forEach(tile => tile.classList.remove('is-speaking'));
+              if (tiles[idx]) tiles[idx].classList.add('is-speaking');
+            };
+            utter.onerror = function (e) {
+              const err = e && e.error;
+              if (err !== 'canceled' && err !== 'interrupted') {
+                showAudioNotice();
+              }
+            };
+            state.currentUtterances.push(utter);
+            window.speechSynthesis.speak(utter);
+          });
+
+          const wordUtter = createDutchUtterance(wordObj.word, 0.82);
+          wordUtter.onstart = function () {
+            state.speechStartedOnce = true;
+            clearSpeechCheckTimer();
+            hideAudioNotice();
+            tiles.forEach(tile => tile.classList.remove('is-speaking'));
+          };
+          wordUtter.onend = function () {
+            tiles.forEach(tile => tile.classList.remove('is-speaking'));
+            state.currentUtterances = [];
+          };
+          wordUtter.onerror = function (e) {
+            tiles.forEach(tile => tile.classList.remove('is-speaking'));
+            const err = e && e.error;
+            if (err !== 'canceled' && err !== 'interrupted') {
+              showAudioNotice();
+            }
+          };
+          state.currentUtterances.push(wordUtter);
+          window.speechSynthesis.speak(wordUtter);
+
+          if (!state.speechStartedOnce) {
+            state.speechCheckTimer = setTimeout(() => {
+              if (!state.speechStartedOnce && state.soundEnabled) {
+                showAudioNotice();
+              }
+            }, 750);
+          }
+        } catch (_) {
+          showAudioNotice();
+        }
+      }
+
+      /* ---------------------------------------------------------------
+         8. Helpers: Speech Recognition (nl-NL)
+         --------------------------------------------------------------- */
+      const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+
+      function stopRecognition() {
+        if (state.recognition) {
+          try { state.recognition.abort(); } catch (_) {}
+          state.recognition = null;
+        }
+        state.isListening = false;
+        updateMicUI();
+      }
+
+      function normalizeText(str) {
+        return (str || '')
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z\s]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
+      function matchesTargetWord(transcript, wordObj) {
+        const cleaned = normalizeText(transcript);
+        if (!cleaned) return false;
+        const tokens = cleaned.split(' ');
+        const candidates = [wordObj.word].concat(wordObj.aliases || []).map(normalizeText);
+        return candidates.some(cand => {
+          if (cleaned === cand) return true;
+          if (tokens.includes(cand)) return true;
+          if (cleaned === 'de ' + cand || cleaned === 'een ' + cand || cleaned === 'het ' + cand) return true;
+          return false;
+        });
+      }
+
+      function updateMicUI() {
+        if (!SpeechRecognitionCtor) {
+          el.micBtn.disabled = true;
+          el.micBtn.classList.remove('is-listening');
+          el.micBtnLabel.textContent = 'Microfoon niet beschikbaar';
+          el.micStatus.textContent = 'Deze browser heeft geen spraakherkenning. Zeg het woord samen hardop en tik hieronder op "Samen gelukt".';
+          return;
+        }
+        el.micBtn.disabled = false;
+        if (state.isListening) {
+          el.micBtn.classList.add('is-listening');
+          el.micBtnLabel.textContent = 'Ik luister rustig...';
+          el.practiceRobotSlot.innerHTML = getRobotSVG('listening');
+        } else {
+          el.micBtn.classList.remove('is-listening');
+          el.micBtnLabel.textContent = 'Zeg het woord hardop';
+          if (state.step < 3) {
+            el.practiceRobotSlot.innerHTML = getRobotSVG('awake');
+          }
+        }
+      }
+
+      function startListeningForCurrentWord() {
+        if (state.step !== 2 || !SpeechRecognitionCtor) return;
+        if (state.isListening) {
+          stopRecognition();
+          return;
+        }
+
+        stopSpeech();
+        clearFeedback();
+        const wordObj = getCurrentWord();
+
+        try {
+          const rec = new SpeechRecognitionCtor();
+          rec.lang = 'nl-NL';
+          rec.interimResults = true;
+          rec.maxAlternatives = 5;
+          rec.continuous = false;
+
+          let matched = false;
+          let lastHeard = '';
+
+          state.recognition = rec;
+          state.isListening = true;
+          el.micStatus.textContent = 'Zeg "' + wordObj.word + '" maar rustig hardop...';
+          updateMicUI();
+
+          rec.onresult = function (event) {
+            const texts = [];
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+              const res = event.results[i];
+              for (let j = 0; j < res.length; j++) {
+                const t = res[j].transcript;
+                if (t) texts.push(t);
+                if (!matched && matchesTargetWord(t, wordObj)) {
+                  matched = true;
+                }
+              }
+            }
+            if (texts[0]) {
+              lastHeard = texts[0].trim();
+              el.micStatus.innerHTML = '';
+              const chip = document.createElement('span');
+              chip.className = 'heard-chip';
+              chip.textContent = 'Ik hoorde: "' + lastHeard + '"';
+              el.micStatus.appendChild(chip);
+            }
+            if (matched) {
+              stopRecognition();
+              completeCurrentWord(false);
+            }
+          };
+
+          rec.onerror = function (event) {
+            state.isListening = false;
+            state.recognition = null;
+            updateMicUI();
+            if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+              el.micStatus.textContent = 'De microfoon mag nu niet luisteren. Zeg het woord samen en tik op "Samen gelukt".';
+            } else if (event.error === 'no-speech') {
+              el.micStatus.textContent = 'Ik hoorde even niets. Probeer het gerust nog eens, of tik op "Samen gelukt".';
+            } else {
+              el.micStatus.textContent = 'De microfoon pakte het niet goed op. Tik gerust op "Samen gelukt" als het klopte.';
+            }
+          };
+
+          rec.onend = function () {
+            if (state.isListening) {
+              state.isListening = false;
+              state.recognition = null;
+              updateMicUI();
+              if (!matched && lastHeard) {
+                el.micStatus.textContent = 'Ik hoorde "' + lastHeard + '". Probeer het rustig nog eens, of tik samen op "Samen gelukt".';
+              }
+            }
+          };
+
+          rec.start();
+        } catch (_) {
+          state.isListening = false;
+          state.recognition = null;
+          updateMicUI();
+          el.micStatus.textContent = 'De microfoon kon niet starten. Gebruik gerust de knop "Samen gelukt".';
+        }
+      }
+
+      /* ---------------------------------------------------------------
+         9. Helpers: Growth-Oriented Feedback (No Rewards/Points!)
+         --------------------------------------------------------------- */
+      function getCurrentTheme() {
+        return THEMES[state.themeId];
+      }
+
+      function getCurrentWord() {
+        const theme = getCurrentTheme();
+        return theme ? theme.words[state.wordIndex] : null;
+      }
+
+      function formatKlankChain(phonemes) {
+        return phonemes.map(code => PHONETICS[code].display).join('\u00A0\u2011\u00A0');
+      }
+
+      function buildPraiseMessage(wordObj, viaParent) {
+        const chain = formatKlankChain(wordObj.phonemes);
+        const firstCue = PHONETICS[wordObj.phonemes[0]].cue;
+        if (viaParent) {
+          return 'Fijn samen geoefend! Jullie hebben de klank ' + chain + ' rustig ontdekt.';
+        }
+        const templates = [
+          'Knap! Je hoorde de klank ' + chain + ' helemaal zelf!',
+          'Mooi gedaan! Je zette ' + chain + ' heel rustig aan elkaar.',
+          'Wat goed geluisterd! Vooraan hoorde je ' + firstCue + ', en samen werd het ' + wordObj.word + '.'
+        ];
+        return templates[state.wordIndex % templates.length];
+      }
+
+      function setFeedback(message, kind) {
+        el.feedbackBox.textContent = message;
+        el.feedbackBox.className = 'feedback-box ' + (kind === 'praise' ? 'is-praise' : 'is-guide');
+      }
+
+      function clearFeedback() {
+        el.feedbackBox.textContent = '';
+        el.feedbackBox.className = 'feedback-box is-empty';
+      }
+
+      /* ---------------------------------------------------------------
+         10. Rendering Functions
+         --------------------------------------------------------------- */
+      function shuffle(list) {
+        const copy = list.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = copy[i];
+          copy[i] = copy[j];
+          copy[j] = tmp;
+        }
+        return copy;
+      }
+
+      function setScreen(screenName) {
+        stopSpeech();
+        stopRecognition();
+        state.screen = screenName;
+
+        el.screenChoose.classList.toggle('is-hidden', screenName !== 'choose');
+        el.screenPractice.classList.toggle('is-hidden', screenName !== 'practice');
+        el.screenSleep.classList.toggle('is-hidden', screenName !== 'sleep');
+
+        el.appShell.classList.toggle('is-sleeping', screenName === 'sleep');
+        el.backHomeBtn.classList.toggle('is-hidden', screenName !== 'practice');
+
+        const activeCard =
+          screenName === 'choose' ? el.screenChoose :
+          screenName === 'practice' ? el.screenPractice : el.screenSleep;
+        activeCard.classList.remove('calm-enter');
+        void activeCard.offsetWidth;
+        activeCard.classList.add('calm-enter');
+      }
+
+      function renderThemeButtons() {
+        el.themeGrid.innerHTML = '';
+        Object.keys(THEMES).forEach(key => {
+          const theme = THEMES[key];
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'theme-btn';
+          btn.setAttribute('data-theme', theme.id);
+          btn.id = 'themeBtn-' + theme.id;
+          btn.innerHTML = `
+            <span class="theme-art" aria-hidden="true">${THEME_SVGS[theme.id]}</span>
+            <span class="theme-label">${theme.label}</span>
+          `;
+          btn.addEventListener('click', () => startTheme(theme.id));
+          el.themeGrid.appendChild(btn);
+        });
+      }
+
+      function renderProgress() {
+        el.pebbleDots.innerHTML = '';
+        for (let i = 0; i < TOTAL_WORDS; i++) {
+          const dot = document.createElement('span');
+          dot.className = 'pebble';
+          if (i < state.wordIndex || (i === state.wordIndex && state.step === 3)) {
+            dot.classList.add('is-done');
+          } else if (i === state.wordIndex) {
+            dot.classList.add('is-current');
+          }
+          el.pebbleDots.appendChild(dot);
+        }
+        el.progressText.textContent = 'Woord ' + (state.wordIndex + 1) + ' van ' + TOTAL_WORDS;
+      }
+
+      function renderKlankTiles(wordObj, showFirst) {
+        el.klankRow.innerHTML = '';
+        wordObj.phonemes.forEach((code, idx) => {
+          const isHiddenFirst = idx === 0 && !showFirst;
+          const info = PHONETICS[code];
+          const tile = document.createElement('button');
+          tile.type = 'button';
+          tile.className = 'klank-tile';
+
+          if (isHiddenFirst) {
+            tile.classList.add('is-missing');
+            tile.disabled = true;
+            tile.setAttribute('aria-label', 'Onbekende beginklank');
+            tile.innerHTML = `
+              <span class="tile-letter">?</span>
+              <span class="tile-cue">welke?</span>
+            `;
+          } else {
+            if (idx === 0 && showFirst && state.step >= 2) {
+              tile.classList.add('is-filled');
+            }
+            tile.setAttribute('aria-label', 'Klank ' + info.cue);
+            tile.innerHTML = `
+              <span class="tile-letter">${info.display}</span>
+              <span class="tile-cue">${info.cue}</span>
+            `;
+            tile.addEventListener('click', () => {
+              tile.classList.add('is-speaking');
+              playSoftChime(440, 0.14);
+              speakPhoneme(code, { fromUserTap: true });
+              setTimeout(() => tile.classList.remove('is-speaking'), 480);
+            });
+          }
+
+          el.klankRow.appendChild(tile);
+        });
+      }
+
+      function renderChoices(wordObj) {
+        el.choiceGrid.innerHTML = '';
+        state.choices.forEach(code => {
+          const info = PHONETICS[code];
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'klank-choice-btn';
+          btn.setAttribute('data-phoneme', code);
+          btn.setAttribute('aria-label', 'Klank ' + info.cue);
+          btn.innerHTML = `
+            <span class="choice-letter">${info.display}</span>
+            <span class="choice-sound">${info.cue}</span>
+          `;
+          btn.addEventListener('click', () => handleChoiceClick(code, btn));
+          el.choiceGrid.appendChild(btn);
+        });
+      }
+
+      function renderCurrentWord() {
+        const theme = getCurrentTheme();
+        const wordObj = getCurrentWord();
+        if (!theme || !wordObj) return;
+
+        stopSpeech();
+        stopRecognition();
+        clearFeedback();
+        el.micStatus.textContent = '';
+
+        state.step = 1;
+        state.completedViaParent = false;
+        state.choices = shuffle([wordObj.phonemes[0]].concat(wordObj.distractors));
+
+        el.currentThemeLabel.textContent = theme.label;
+        el.wordPicture.innerHTML = WORD_SVGS[wordObj.word] || '';
+        el.practiceRobotSlot.innerHTML = getRobotSVG('awake');
+        el.practicePrompt.textContent = 'Welke klank hoor je vooraan bij dit plaatje?';
+
+        renderProgress();
+        renderKlankTiles(wordObj, false);
+        renderChoices(wordObj);
+
+        el.stepOnePanel.classList.remove('is-hidden');
+        el.stepTwoPanel.classList.add('is-hidden');
+        el.blendSoundsBtn.classList.add('is-hidden');
+        el.nextWordBtn.classList.add('is-hidden');
+        el.parentDoneBtn.classList.remove('is-hidden');
+      }
+
+      function enterStepTwo(wordObj, pickedCue) {
+        state.step = 2;
+        el.stepOnePanel.classList.add('is-hidden');
+        el.stepTwoPanel.classList.remove('is-hidden');
+        el.blendSoundsBtn.classList.remove('is-hidden');
+        el.practiceRobotSlot.innerHTML = getRobotSVG('awake');
+
+        renderKlankTiles(wordObj, true);
+        el.practicePrompt.textContent = 'Nu jij! Tik op de klanken of zeg het woord rustig hardop.';
+        if (pickedCue) {
+          setFeedback('Mooi! Je hoorde de klank ' + pickedCue + ' vooraan.', 'praise');
+        }
+        el.micStatus.textContent = '';
+        updateMicUI();
+      }
+
+      function handleChoiceClick(code, btnEl) {
+        if (state.step !== 1) return;
+        const wordObj = getCurrentWord();
+        const correctCode = wordObj.phonemes[0];
+        const chosenInfo = PHONETICS[code];
+
+        speakPhoneme(code, { fromUserTap: true });
+
+        if (code === correctCode) {
+          playSoftChime(523.25, 0.18);
+          btnEl.classList.add('is-picked-correct');
+          const allBtns = el.choiceGrid.querySelectorAll('.klank-choice-btn');
+          allBtns.forEach(b => { b.disabled = true; });
+          setTimeout(() => {
+            if (state.step === 1) {
+              enterStepTwo(wordObj, chosenInfo.cue);
+            }
+          }, 420);
+        } else {
+          btnEl.classList.add('is-gentle-miss');
+          setFeedback(
+            'Dat is de klank ' + chosenInfo.cue + '. Luister nog eens rustig naar het begin van ' + wordObj.word + '.',
+            'guide'
+          );
+        }
+      }
+
+      function completeCurrentWord(viaParent) {
+        if (state.step === 3) return;
+        const wordObj = getCurrentWord();
+        stopRecognition();
+        stopSpeech();
+
+        state.step = 3;
+        state.completedViaParent = Boolean(viaParent);
+
+        renderProgress();
+        renderKlankTiles(wordObj, true);
+        el.stepOnePanel.classList.add('is-hidden');
+        el.stepTwoPanel.classList.add('is-hidden');
+        el.parentDoneBtn.classList.add('is-hidden');
+        el.blendSoundsBtn.classList.remove('is-hidden');
+        el.practiceRobotSlot.innerHTML = getRobotSVG('happy');
+
+        const praise = buildPraiseMessage(wordObj, state.completedViaParent);
+        el.practicePrompt.textContent = wordObj.word;
+        setFeedback(praise, 'praise');
+        playSoftChime(587.33, 0.22);
+        speakDutch(praise, 0.9, { fromUserTap: true });
+
+        const isLast = state.wordIndex >= TOTAL_WORDS - 1;
+        el.nextWordBtnLabel.textContent = isLast ? 'Klaar met de 5 woordjes' : 'Volgende woordje';
+        el.nextWordBtn.classList.remove('is-hidden');
+      }
+
+      function showSleepScreen() {
+        const theme = getCurrentTheme();
+        el.sleepRobotSlot.innerHTML = getRobotSVG('sleeping');
+        el.activityThemeKicker.textContent = 'Doe-opdracht voor nu (' + theme.label + ')';
+        const activity = theme.activities[Math.floor(Math.random() * theme.activities.length)];
+        el.activityText.textContent = activity;
+        el.resetConfirmRow.classList.add('is-hidden');
+        el.parentResetTrigger.classList.remove('is-hidden');
+
+        setScreen('sleep');
+        speakDutch('Lekker geoefend samen! De letter-robot gaat nu slapen.', 0.88);
+      }
+
+      function startTheme(themeId) {
+        if (!THEMES[themeId]) return;
+        state.themeId = themeId;
+        state.wordIndex = 0;
+        setScreen('practice');
+        renderCurrentWord();
+      }
+
+      /* ---------------------------------------------------------------
+         11. Event Wiring
+         --------------------------------------------------------------- */
+      el.soundToggleBtn.addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        el.soundToggleBtn.setAttribute('aria-pressed', String(state.soundEnabled));
+        el.soundToggleLabel.textContent = state.soundEnabled ? 'Geluid aan' : 'Geluid uit';
+        el.soundToggleIcon.innerHTML = state.soundEnabled
+          ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>`
+          : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>`;
+        if (!state.soundEnabled) {
+          stopSpeech();
+          hideAudioNotice();
+        } else {
+          unlockAudio();
+        }
+      });
+
+      el.backHomeBtn.addEventListener('click', () => {
+        setScreen('choose');
+      });
+
+      el.listenWordBtn.addEventListener('click', () => {
+        const wordObj = getCurrentWord();
+        if (wordObj) speakWordSlow(wordObj, { fromUserTap: true });
+      });
+
+      el.blendSoundsBtn.addEventListener('click', () => {
+        const wordObj = getCurrentWord();
+        if (wordObj) playBlendSequence(wordObj);
+      });
+
+      el.micBtn.addEventListener('click', startListeningForCurrentWord);
+
+      el.parentDoneBtn.addEventListener('click', () => {
+        if (state.step === 1 || state.step === 2) {
+          completeCurrentWord(true);
+        }
+      });
+
+      el.nextWordBtn.addEventListener('click', () => {
+        if (state.wordIndex < TOTAL_WORDS - 1) {
+          state.wordIndex += 1;
+          renderCurrentWord();
+        } else {
+          showSleepScreen();
+        }
+      });
+
+      // Quiet parent-only reset confirmation on sleep screen
+      el.parentResetTrigger.addEventListener('click', () => {
+        el.parentResetTrigger.classList.add('is-hidden');
+        el.resetConfirmRow.classList.remove('is-hidden');
+      });
+
+      el.confirmResetNo.addEventListener('click', () => {
+        el.resetConfirmRow.classList.add('is-hidden');
+        el.parentResetTrigger.classList.remove('is-hidden');
+      });
+
+      el.confirmResetYes.addEventListener('click', () => {
+        state.themeId = null;
+        state.wordIndex = 0;
+        setScreen('choose');
+      });
+
+      // Initialize voices softly if supported
+      if (window.speechSynthesis && typeof window.speechSynthesis.getVoices === 'function') {
+        window.speechSynthesis.getVoices();
+        window.speechSynthesis.onvoiceschanged = function () {
+          window.speechSynthesis.getVoices();
+        };
+      }
+
+      /* ---------------------------------------------------------------
+         12. Init
+         --------------------------------------------------------------- */
+      el.heroRobotSlot.innerHTML = getRobotSVG('awake');
+      el.sleepRobotSlot.innerHTML = getRobotSVG('sleeping');
+      renderThemeButtons();
+      setScreen('choose');
+    })();
+  </script>
+</body>
+</html>
