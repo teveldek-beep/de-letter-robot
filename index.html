@@ -519,9 +519,30 @@
       max-width: 520px;
       background: #F6F0E4;
       border: 1px solid var(--lr-border);
-      border-radius: 12px;
-      padding: 8px 12px;
-      line-height: 1.4;
+      border-radius: 14px;
+      padding: 10px 14px;
+      line-height: 1.45;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .audio-test-btn {
+      appearance: none;
+      border: 1.5px solid var(--lr-blue-border);
+      background: #FFFFFF;
+      color: var(--lr-blue-hover);
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .audio-test-btn:hover {
+      background: var(--lr-blue-soft);
     }
 
     .soft-action-btn {
@@ -1708,8 +1729,11 @@
         blendTimers: [],
         currentUtterances: [],
         speechCheckTimer: null,
+        speakDelayTimer: null,
         speechStartedOnce: false,
-        audioCtx: null
+        chimeAudio: null,
+        audioUnlocked: false,
+        toneCache: {}
       };
 
       /* ---------------------------------------------------------------
@@ -1759,9 +1783,22 @@
       };
 
       /* ---------------------------------------------------------------
-         7. Helpers: Phonetic Speech Synthesis, Soft Chime & Blending
+         7. Helpers: Phonetic Speech Synthesis, HTML5 Soft Chime & Blending
          --------------------------------------------------------------- */
-      const AUDIO_BLOCKED_MSG = 'Spraakgeluid wordt in deze preview soms geblokkeerd (of je telefoon staat op stil). Je kunt de klanken samen voorlezen, of de app openen als losse website.';
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent || '')
+        || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+      function getSpeechDiagnosticMessage() {
+        if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance === 'undefined') {
+          return 'Deze browser ondersteunt geen spraakgeluid. Open de link rechtstreeks in Safari of Chrome.';
+        }
+        let voices = [];
+        try { voices = window.speechSynthesis.getVoices() || []; } catch (_) {}
+        if (voices.length === 0) {
+          return 'Geen spraakstem gevonden in deze preview of in-app browser. Open de link rechtstreeks in Safari of Chrome (en zet het geluid van je telefoon aan).';
+        }
+        return 'Spraakgeluid startte niet (staat de stil-schakelaar op je telefoon aan, of ben je in een in-app browser?). Je kunt de klanken ook samen voorlezen.';
+      }
 
       function clearBlendTimers() {
         while (state.blendTimers.length > 0) {
@@ -1776,9 +1813,32 @@
         }
       }
 
+      function clearSpeakDelayTimer() {
+        if (state.speakDelayTimer) {
+          clearTimeout(state.speakDelayTimer);
+          state.speakDelayTimer = null;
+        }
+      }
+
       function showAudioNotice(message) {
         if (!el.audioNotice || !state.soundEnabled) return;
-        el.audioNotice.textContent = message || AUDIO_BLOCKED_MSG;
+        el.audioNotice.innerHTML = '';
+
+        const msgSpan = document.createElement('span');
+        msgSpan.textContent = message || getSpeechDiagnosticMessage();
+        el.audioNotice.appendChild(msgSpan);
+
+        const testBtn = document.createElement('button');
+        testBtn.type = 'button';
+        testBtn.className = 'audio-test-btn';
+        testBtn.textContent = 'Test geluid';
+        testBtn.addEventListener('click', () => {
+          unlockAudio();
+          playSoftChime(523.25, 0.22);
+          speakDutch('Hoi, ik ben de letter-robot.', 0.9, { fromUserTap: true, isTest: true });
+        });
+        el.audioNotice.appendChild(testBtn);
+
         el.audioNotice.classList.remove('is-hidden');
       }
 
@@ -1787,46 +1847,120 @@
         el.audioNotice.classList.add('is-hidden');
       }
 
-      function unlockAudio() {
-        try {
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (!AudioCtx) return null;
-          if (!state.audioCtx) {
-            state.audioCtx = new AudioCtx();
+      // Generate a tiny warm sine-envelope 16-bit PCM WAV data URI.
+      // HTML5 <audio> uses the Media Playback session on iOS so chimes stay
+      // audible even when the physical side mute switch is turned on.
+      function createToneWavUrl(freq, duration) {
+        const f = Math.round(typeof freq === 'number' ? freq : 440);
+        const dur = typeof duration === 'number' ? duration : 0.18;
+        const key = f + '_' + Math.round(dur * 1000);
+        if (state.toneCache[key]) return state.toneCache[key];
+
+        const sampleRate = 16000;
+        const numSamples = Math.max(1, Math.floor(sampleRate * dur));
+        const dataSize = numSamples * 2;
+        const buffer = new ArrayBuffer(44 + dataSize);
+        const view = new DataView(buffer);
+
+        const writeStr = (offset, str) => {
+          for (let i = 0; i < str.length; i++) {
+            view.setUint8(offset + i, str.charCodeAt(i));
           }
-          if (state.audioCtx.state === 'suspended') {
-            state.audioCtx.resume().catch(() => {});
-          }
-          return state.audioCtx;
-        } catch (_) {
-          return null;
+        };
+
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + dataSize, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true); // PCM
+        view.setUint16(22, 1, true); // Mono
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, dataSize, true);
+
+        const fadeIn = Math.floor(sampleRate * 0.015);
+        const fadeOut = Math.floor(sampleRate * 0.09);
+        for (let i = 0; i < numSamples; i++) {
+          const t = i / sampleRate;
+          let env = 1;
+          if (i < fadeIn) env = i / fadeIn;
+          else if (i > numSamples - fadeOut) env = Math.max(0, (numSamples - i) / fadeOut);
+          const sample = (Math.sin(2 * Math.PI * f * t) * 0.85 + Math.sin(2 * Math.PI * f * 2 * t) * 0.15) * env * 0.55;
+          view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, sample)) * 32767, true);
         }
+
+        const bytes = new Uint8Array(buffer);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        const url = 'data:audio/wav;base64,' + btoa(binary);
+        state.toneCache[key] = url;
+        return url;
+      }
+
+      function getChimeAudio() {
+        if (!state.chimeAudio) {
+          const a = new Audio();
+          a.preload = 'auto';
+          a.setAttribute('playsinline', '');
+          a.volume = 0.32;
+          state.chimeAudio = a;
+        }
+        return state.chimeAudio;
+      }
+
+      function unlockAudio() {
+        if (window.speechSynthesis && typeof window.speechSynthesis.getVoices === 'function') {
+          try { window.speechSynthesis.getVoices(); } catch (_) {}
+        }
+        if (state.audioUnlocked) return;
+        try {
+          const a = getChimeAudio();
+          a.src = createToneWavUrl(440, 0.04);
+          a.volume = 0.001;
+          const p = a.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => {
+              a.pause();
+              a.currentTime = 0;
+              a.volume = 0.32;
+              state.audioUnlocked = true;
+            }).catch(() => {
+              a.volume = 0.32;
+            });
+          } else {
+            a.pause();
+            a.currentTime = 0;
+            a.volume = 0.32;
+            state.audioUnlocked = true;
+          }
+        } catch (_) {}
       }
 
       function playSoftChime(freq, duration) {
         if (!state.soundEnabled) return;
-        const ctx = unlockAudio();
-        if (!ctx) return;
         try {
-          const now = ctx.currentTime;
-          const dur = typeof duration === 'number' ? duration : 0.16;
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(typeof freq === 'number' ? freq : 440, now);
-          gain.gain.setValueAtTime(0.0001, now);
-          gain.gain.linearRampToValueAtTime(0.045, now + 0.02);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now);
-          osc.stop(now + dur + 0.02);
+          const a = getChimeAudio();
+          a.pause();
+          a.src = createToneWavUrl(freq, duration);
+          a.currentTime = 0;
+          a.volume = 0.32;
+          const p = a.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => { state.audioUnlocked = true; }).catch(() => {});
+          }
         } catch (_) {}
       }
 
       function stopSpeech() {
         clearBlendTimers();
         clearSpeechCheckTimer();
+        clearSpeakDelayTimer();
         state.currentUtterances = [];
         if (window.speechSynthesis) {
           try {
@@ -1841,69 +1975,93 @@
         if (!window.speechSynthesis) return null;
         const voices = window.speechSynthesis.getVoices() || [];
         const normLang = v => (v.lang || '').toLowerCase().replace(/_/g, '-');
-        return voices.find(v => normLang(v).startsWith('nl-nl'))
+        return voices.find(v => v.localService === true && normLang(v).startsWith('nl-nl'))
+            || voices.find(v => v.localService === true && normLang(v).startsWith('nl'))
+            || voices.find(v => normLang(v).startsWith('nl-nl'))
             || voices.find(v => normLang(v).startsWith('nl'))
             || null;
       }
 
-      function createDutchUtterance(text, rate) {
+      function createDutchUtterance(text, rate, skipVoice) {
         const utter = new SpeechSynthesisUtterance(text);
         utter.lang = 'nl-NL';
-        utter.rate = typeof rate === 'number' ? rate : 0.85;
-        utter.pitch = 1.02;
-        const voice = pickDutchVoice();
-        if (voice) utter.voice = voice;
+        utter.volume = 1;
+        utter.rate = typeof rate === 'number' ? rate : 0.88;
+        utter.pitch = 1;
+        if (!skipVoice) {
+          const voice = pickDutchVoice();
+          if (voice) utter.voice = voice;
+        }
         return utter;
       }
 
       function speakDutch(text, rate, opts) {
         if (!state.soundEnabled || !text) return;
         const fromUserTap = Boolean(opts && opts.fromUserTap);
-        if (fromUserTap) unlockAudio();
+        const skipVoice = Boolean(opts && opts.skipVoice);
+        const hasRetriedDefault = Boolean(opts && opts.retriedDefault);
 
         if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance === 'undefined') {
           showAudioNotice();
           return;
         }
 
+        const runSpeak = function () {
+          try {
+            if (window.speechSynthesis.paused) {
+              window.speechSynthesis.resume();
+            }
+            state.currentUtterances = [];
+            const utter = createDutchUtterance(text, rate, skipVoice);
+            const usedCustomVoice = Boolean(utter.voice);
+
+            utter.onstart = function () {
+              state.speechStartedOnce = true;
+              clearSpeechCheckTimer();
+              hideAudioNotice();
+            };
+            utter.onerror = function (e) {
+              clearSpeechCheckTimer();
+              const err = e && e.error;
+              if (err === 'canceled' || err === 'interrupted') return;
+              if (usedCustomVoice && !hasRetriedDefault) {
+                speakDutch(text, rate, { fromUserTap, skipVoice: true, retriedDefault: true });
+                return;
+              }
+              showAudioNotice();
+            };
+            utter.onend = function () {
+              state.currentUtterances = state.currentUtterances.filter(u => u !== utter);
+            };
+
+            state.currentUtterances.push(utter);
+            window.speechSynthesis.speak(utter);
+
+            if (fromUserTap && !state.speechStartedOnce) {
+              state.speechCheckTimer = setTimeout(() => {
+                if (!state.speechStartedOnce && state.soundEnabled) {
+                  showAudioNotice();
+                }
+              }, 900);
+            }
+          } catch (_) {
+            showAudioNotice();
+          }
+        };
+
         try {
           clearSpeechCheckTimer();
-          if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          clearSpeakDelayTimer();
+          const wasActive = window.speechSynthesis.speaking || window.speechSynthesis.pending;
+          if (wasActive) {
             window.speechSynthesis.cancel();
-          }
-          if (window.speechSynthesis.paused) {
-            window.speechSynthesis.resume();
-          }
-
-          state.currentUtterances = [];
-          const utter = createDutchUtterance(text, rate);
-
-          utter.onstart = function () {
-            state.speechStartedOnce = true;
-            clearSpeechCheckTimer();
-            hideAudioNotice();
-          };
-          utter.onerror = function (e) {
-            clearSpeechCheckTimer();
-            const err = e && e.error;
-            if (err !== 'canceled' && err !== 'interrupted') {
-              showAudioNotice();
+            if (!isIOS) {
+              // Avoid Android Chrome cancel() + synchronous speak() race.
+              state.speakDelayTimer = setTimeout(runSpeak, 50);
+              return;
             }
-          };
-          utter.onend = function () {
-            state.currentUtterances = state.currentUtterances.filter(u => u !== utter);
-          };
-
-          state.currentUtterances.push(utter);
-          window.speechSynthesis.speak(utter);
-
-          if (fromUserTap && !state.speechStartedOnce) {
-            state.speechCheckTimer = setTimeout(() => {
-              if (!state.speechStartedOnce && state.soundEnabled) {
-                showAudioNotice();
-              }
-            }, 750);
           }
+          runSpeak();
         } catch (_) {
           showAudioNotice();
         }
@@ -1912,18 +2070,17 @@
       function speakPhoneme(code, opts) {
         const info = PHONETICS[code];
         if (!info) return;
-        speakDutch(info.tts, 0.78, opts);
+        speakDutch(info.tts, 0.8, opts);
       }
 
       function speakWordSlow(wordObj, opts) {
-        speakDutch(wordObj.word, 0.82, opts);
+        speakDutch(wordObj.word, 0.85, opts);
       }
 
-      function playBlendSequence(wordObj) {
+      function playBlendSequence(wordObj, opts) {
         if (!state.soundEnabled) return;
-        unlockAudio();
-        stopSpeech();
-
+        const skipVoice = Boolean(opts && opts.skipVoice);
+        const hasRetriedDefault = Boolean(opts && opts.retriedDefault);
         const tiles = el.klankRow.querySelectorAll('.klank-tile');
 
         if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance === 'undefined') {
@@ -1932,7 +2089,7 @@
             const t = setTimeout(() => {
               tiles.forEach(tile => tile.classList.remove('is-speaking'));
               if (tiles[idx]) tiles[idx].classList.add('is-speaking');
-              playSoftChime(392 + idx * 44, 0.16);
+              playSoftChime(392 + idx * 44, 0.18);
             }, idx * 620);
             state.blendTimers.push(t);
           });
@@ -1943,64 +2100,94 @@
           return;
         }
 
-        try {
-          if (window.speechSynthesis.paused) {
-            window.speechSynthesis.resume();
-          }
+        const queueBlend = function () {
+          try {
+            if (window.speechSynthesis.paused) {
+              window.speechSynthesis.resume();
+            }
 
-          state.currentUtterances = [];
+            state.currentUtterances = [];
+            let failedWithVoice = false;
 
-          // Queue all utterances synchronously inside the user click handler
-          // so iOS Safari preserves gesture activation for every klank.
-          wordObj.phonemes.forEach((code, idx) => {
-            const info = PHONETICS[code];
-            if (!info) return;
-            const utter = createDutchUtterance(info.tts, 0.76);
-            utter.onstart = function () {
+            // Queue all utterances synchronously inside the user click handler
+            // so iOS Safari preserves gesture activation for every klank.
+            wordObj.phonemes.forEach((code, idx) => {
+              const info = PHONETICS[code];
+              if (!info) return;
+              const utter = createDutchUtterance(info.tts, 0.8, skipVoice);
+              const usedCustomVoice = Boolean(utter.voice);
+              utter.onstart = function () {
+                state.speechStartedOnce = true;
+                clearSpeechCheckTimer();
+                hideAudioNotice();
+                tiles.forEach(tile => tile.classList.remove('is-speaking'));
+                if (tiles[idx]) tiles[idx].classList.add('is-speaking');
+              };
+              utter.onerror = function (e) {
+                const err = e && e.error;
+                if (err === 'canceled' || err === 'interrupted') return;
+                if (usedCustomVoice && !hasRetriedDefault && !failedWithVoice) {
+                  failedWithVoice = true;
+                  playBlendSequence(wordObj, { skipVoice: true, retriedDefault: true });
+                  return;
+                }
+                showAudioNotice();
+              };
+              state.currentUtterances.push(utter);
+              window.speechSynthesis.speak(utter);
+            });
+
+            const wordUtter = createDutchUtterance(wordObj.word, 0.85, skipVoice);
+            const wordUsedCustomVoice = Boolean(wordUtter.voice);
+            wordUtter.onstart = function () {
               state.speechStartedOnce = true;
               clearSpeechCheckTimer();
               hideAudioNotice();
               tiles.forEach(tile => tile.classList.remove('is-speaking'));
-              if (tiles[idx]) tiles[idx].classList.add('is-speaking');
             };
-            utter.onerror = function (e) {
+            wordUtter.onend = function () {
+              tiles.forEach(tile => tile.classList.remove('is-speaking'));
+              state.currentUtterances = [];
+            };
+            wordUtter.onerror = function (e) {
+              tiles.forEach(tile => tile.classList.remove('is-speaking'));
               const err = e && e.error;
-              if (err !== 'canceled' && err !== 'interrupted') {
-                showAudioNotice();
+              if (err === 'canceled' || err === 'interrupted') return;
+              if (wordUsedCustomVoice && !hasRetriedDefault && !failedWithVoice) {
+                failedWithVoice = true;
+                playBlendSequence(wordObj, { skipVoice: true, retriedDefault: true });
+                return;
               }
-            };
-            state.currentUtterances.push(utter);
-            window.speechSynthesis.speak(utter);
-          });
-
-          const wordUtter = createDutchUtterance(wordObj.word, 0.82);
-          wordUtter.onstart = function () {
-            state.speechStartedOnce = true;
-            clearSpeechCheckTimer();
-            hideAudioNotice();
-            tiles.forEach(tile => tile.classList.remove('is-speaking'));
-          };
-          wordUtter.onend = function () {
-            tiles.forEach(tile => tile.classList.remove('is-speaking'));
-            state.currentUtterances = [];
-          };
-          wordUtter.onerror = function (e) {
-            tiles.forEach(tile => tile.classList.remove('is-speaking'));
-            const err = e && e.error;
-            if (err !== 'canceled' && err !== 'interrupted') {
               showAudioNotice();
-            }
-          };
-          state.currentUtterances.push(wordUtter);
-          window.speechSynthesis.speak(wordUtter);
+            };
+            state.currentUtterances.push(wordUtter);
+            window.speechSynthesis.speak(wordUtter);
 
-          if (!state.speechStartedOnce) {
-            state.speechCheckTimer = setTimeout(() => {
-              if (!state.speechStartedOnce && state.soundEnabled) {
-                showAudioNotice();
-              }
-            }, 750);
+            if (!state.speechStartedOnce) {
+              state.speechCheckTimer = setTimeout(() => {
+                if (!state.speechStartedOnce && state.soundEnabled) {
+                  showAudioNotice();
+                }
+              }, 900);
+            }
+          } catch (_) {
+            showAudioNotice();
           }
+        };
+
+        try {
+          clearBlendTimers();
+          clearSpeechCheckTimer();
+          clearSpeakDelayTimer();
+          const wasActive = window.speechSynthesis.speaking || window.speechSynthesis.pending;
+          if (wasActive) {
+            window.speechSynthesis.cancel();
+            if (!isIOS) {
+              state.speakDelayTimer = setTimeout(queueBlend, 50);
+              return;
+            }
+          }
+          queueBlend();
         } catch (_) {
           showAudioNotice();
         }
@@ -2390,7 +2577,7 @@
         if (state.step === 3) return;
         const wordObj = getCurrentWord();
         stopRecognition();
-        stopSpeech();
+        clearBlendTimers();
 
         state.step = 3;
         state.completedViaParent = Boolean(viaParent);
@@ -2429,6 +2616,7 @@
 
       function startTheme(themeId) {
         if (!THEMES[themeId]) return;
+        if (state.soundEnabled) unlockAudio();
         state.themeId = themeId;
         state.wordIndex = 0;
         setScreen('practice');
